@@ -676,6 +676,7 @@ class Uygulama(ctk.CTk):
         if c.baska_calisiyor():
             self.goster()
             self.baska_uyari.grid()
+            self.durum_ayarla("kapali")  # yeniden başlatma buradan dönerse ekran "Açık" kalmasın
             self.pencere_uydur()
             return False
         try:
