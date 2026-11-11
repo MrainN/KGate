@@ -1,43 +1,45 @@
-# GoodbyeDPI Arayüz
+# KGate
 
-GoodbyeDPI'ı (v0.2.3rc3) tek pencereden açıp kapatan, tepside duran Windows uygulaması. GoodbyeDPI'ın kendisi değiştirilmez; yalnız `x86_64\goodbyedpi.exe` doğru bayraklarla çalıştırılır.
+GoodbyeDPI motorunu (v0.2.3rc3, ValdikSS) tek pencereden açıp kapatan, tepside duran Windows uygulaması. Motor exe'nin içine gömülüdür ve değiştirilmez; yalnız doğru bayraklarla çalıştırılır. Ad iki sabitten gelir: `cekirdek.py` içindeki `AD` (ASCII kimlik: exe, ProgramData klasörü, görev ve olay adı) ve `BASLIK` (ekranda görünen ad). `derle.bat` adı oradan okur.
 
 ## Dosyalar
 | Dosya | Ne yapar |
 |---|---|
-| `cekirdek.py` | Arayüzsüz mantık. `komut_uret()` komutu üreten tek fonksiyon; hem ekrandaki komut satırı hem çalıştırılan komut buradan çıkar. Ayar okuma/yazma, uygulama bulma, alan adı listesi yazma, GoodbyeDPI klasörünü arama, başlat/durdur, başka çalışan GoodbyeDPI'ı bulma, "Windows açılınca başlat" görevi. |
-| `arayuz.py` | customtkinter pencere + pystray tepsi simgesi. Yönetici izni, tek kopya, 1 sn'lik süreç kontrolü. |
-| `katalog.json` | Hazır uygulamalar (alan adları + kaynak adresi), DNS ön ayarları (açıklama, doğrulama notu, kaynak), 4 profil. Elle düzenlenebilir; exe'nin yanına konan `katalog.json` gömülü olanın önüne geçer. |
-| `test_cekirdek.py` | `python test_cekirdek.py`. Varsayılan komutun bugünkü çalışan komutla birebir aynı olduğunu, liste kipini, reddetmeyi, her profil × DNS birleşimini sınar. |
-| `derle.bat` | `C:\gdpi-build` içinde derler (exe'ye kişisel yol girmesin diye), `dist\GoodbyeDPI-Arayuz.exe` ve paylaşım paketi `dagitim\GoodbyeDPI-Arayuz.zip` üretir. İlk argüman GoodbyeDPI klasörü (varsayılan Masaüstündeki `goodbyedpi-0.2.3rc3-turkey`). |
-| `OKU.txt` | Paylaşım paketine giren, arkadaşlar için kısa kullanım notu. |
+| `cekirdek.py` | Arayüzsüz mantık. `komut_uret()` komutu üreten tek fonksiyon; hem ekrandaki komut satırı hem çalıştırılan komut buradan çıkar. Ayarlar, uygulama bulma, alan adı listesi, motoru çıkarma (`motor_hazirla`), başlat/durdur, çalışan komutu Windows'tan okuma, "Windows açılınca başlat" görevi. |
+| `arayuz.py` | customtkinter pencere + pystray tepsi simgesi. Yönetici izni, tek kopya, açık/koyu tema, kareler, animasyonlar (tek `tween` yardımcısı), Hakkında ve lisanslar. |
+| `katalog.json` | Hazır uygulamalar (alan adları + kaynak adresi), DNS ön ayarları (açıklama, doğrulama notu, kaynak), 4 profil. Exe'nin yanına konan `katalog.json` gömülü olanın önüne geçer. |
+| `motor\` | `goodbyedpi.exe`, `WinDivert.dll`, `WinDivert64.sys` (GoodbyeDPI 0.2.3rc3 x86_64, değiştirilmeden) ve `licenses\` (GoodbyeDPI, WinDivert, uthash, getline + arayüz kütüphaneleri CustomTkinter, pystray, Pillow). |
+| `test_cekirdek.py` | `python test_cekirdek.py`. Varsayılan komut = bugünkü çalışan komut; liste kipi; reddetme; her profil × DNS; motor çıkarma (geçici klasörde, kilit taklidiyle); komut satırı karşılaştırma. |
+| `derle.bat` | `C:\gdpi-build` içinde derler (exe'ye kişisel yol girmesin diye); `dist\KGate.exe` ve `dagitim\KGate.zip` (exe + OKU.txt) üretir. Git Bash'ten: `cmd //c "C:\\Users\\<kısa ad>\\Documents\\GoodbyeDPI-Arayuz\\derle.bat"` (8.3 kısa yol; Türkçe harfli çalışma klasöründen `cmd //c derle.bat` dosyayı bulamıyor). |
+| `OKU.txt` | Paylaşım paketine giren kısa kullanım ve lisans notu. |
 
-Çalışma verisi: `C:\ProgramData\GoodbyeDPI-Arayuz\` (`ayarlar.json`, `blacklist.txt`, `simge.ico`). Yol bilerek ASCII.
+Çalışma verisi `C:\ProgramData\KGate\`: `ayarlar.json`, `blacklist.txt`, `simge.ico`, `motor\` (açılışta ve her başlatmada gömülü kopyayla SHA-256 karşılaştırılıp eksik/farklıysa yazılır), `calisan.txt` (motor çalışırken Windows'tan okunan gerçek komut, PID ve zaman; durdurunca silinir). Yol bilerek ASCII.
 
 ## Ayar → komut
-`goodbyedpi.exe <profil bayrakları> <DNS bayrakları> [--blacklist C:\ProgramData\GoodbyeDPI-Arayuz\blacklist.txt]`
+`goodbyedpi.exe <profil bayrakları> <DNS bayrakları> [--blacklist C:\ProgramData\KGate\blacklist.txt]`
 
-- **Profil:** Ayar 1 `-5 --set-ttl 5` (çalışan), Ayar 2 `--set-ttl 3`, Ayar 3 `-5`, Ayar 4 `-9`. 2-4 klasördeki alternatif scriptlerden, denenmedi.
+- **Profil:** Ayar 1 `-5 --set-ttl 5` (çalışan), Ayar 2 `--set-ttl 3`, Ayar 3 `-5`, Ayar 4 `-9`. 2-4 alternatif scriptlerden, denenmedi.
 - **DNS:** `--dns-addr/--dns-port` (+ varsa `--dnsv6-addr/--dnsv6-port`). "Yönlendirme yok" hiç bayrak vermez. Windows ağ ayarına dokunulmaz; durdurunca `ipconfig /flushdns`.
 - **Uygulamalar:** Açık olanlardan biri tarayıcıysa `--blacklist` yok = tüm sitelere uygulanır. Yalnız alan adlı uygulamalar açıksa alan adlarının birleşimi `blacklist.txt`'ye yazılır (alt alan adları da eşleşir). Hiçbiri açık değilse başlatmaz.
-- Varsayılan (Chrome açık, Ayar 1, Yandex) = `turkey_dnsredir.cmd` satır 15 ile birebir aynı.
+- Varsayılan (Chrome açık, Ayar 1, Yandex) = `-5 --set-ttl 5 --dns-addr 77.88.8.8 --dns-port 1253 --dnsv6-addr 2a02:6b8::feed:0ff --dnsv6-port 1253`.
 
-Çalışırken herhangi bir ayar değişirse GoodbyeDPI durdurulup yeni komutla yeniden başlatılır (1-2 sn kesinti).
+Çalışırken uygulama/DNS/profil değişirse motor durdurulup yeni komutla yeniden başlatılır ve "Değişiklik uygulandı. Açık tarayıcı ve uygulamaları kapatıp yeniden aç." notu çıkar (tarayıcı açıkken değişikliğin ancak tarayıcı yeniden açılınca etki ettiği gözlendi; sebebi doğrulanmadı).
 
 ## Sınırlar
-- GoodbyeDPI **programa göre süzemez**; liste yalnız alan adı listesidir. Tarayıcı açıkken her şeye uygulanır.
+- Motor **programa göre süzemez**; liste yalnız alan adı listesidir. Tarayıcı açıkken her şeye uygulanır.
 - DNS seçimi listeye bakmaz, bütün programları etkiler.
 - Discord sesi ve Roblox oyun trafiği UDP; alan adı listesi bunlara dokunmaz.
-- Discord listesi topluluk kaynaklı, Roblox listesi eski bir resmî makaleden; eksik olabilir (kaynaklar `katalog.json`'da).
-- IPv6 DNS adresleri bu bilgisayarda denenemedi (IPv6 bağlantısı yok). Cloudflare 53 numaralı kapıda, sağlayıcı onu yakalıyorsa etkisiz.
+- Discord listesi topluluk kaynaklı, Roblox listesi eski bir resmî makaleden; eksik olabilir.
+- IPv6 DNS adresleri geliştirme bilgisayarında denenemedi (IPv6 bağlantısı yok).
 - `-5` zaten `--auto-ttl` içerir; üstüne `--set-ttl 5` 0.2.2'de bilinen bir hataydı, rc3'te düzeldi mi bilinmiyor. Çalıştığı için dokunulmadı.
-- Antivirüs PyInstaller exe'sini ya da WinDivert'i işaretleyebilir.
+- Yalnız 64 bit Windows. Antivirüs exe'yi ya da WinDivert'i işaretleyebilir.
+
+## Lisanslar
+GoodbyeDPI (ValdikSS) Apache-2.0, WinDivert (basil00) LGPLv3, uthash ve getline BSD, pystray LGPLv3, CustomTkinter MIT, Pillow MIT-CMU. Metinler `motor\licenses\` içinde ve uygulamada Gelişmiş > Hakkında ve lisanslar. Motor bu projenin eseri değildir.
 
 ## Hata nerede çıkabilir
-1. **Süreç durumu:** GoodbyeDPI hemen değil de birkaç saniye sonra kapanırsa arayüz o arada "Açık" gösterir; 1 sn'lik kontrol yakalayınca "Kapalı"ya döner ve çıktıyı gösterir (`arayuz.py` `dongu`).
-2. **Yeniden başlatma:** `ayar_degisti` → `durdur` → `baslat`. Yeni ayarda hiçbir uygulama açık değilse GoodbyeDPI kapalı kalır ve uyarı çıkar; bu bilerek.
-3. **Tepsi iş parçacığı:** pystray menü olayları kuyrukla Tk'ye geçer; menüdeki işaretler (`checked`) tepsi iş parçacığından ayarı okur.
-4. **Otomatik başlatma:** `schtasks /Create /XML` ile kurulur (pilde de başlasın, 72 saat sınırı olmasın diye). Kullanıcı `USERDOMAIN\USERNAME`; etki alanı/Microsoft hesabı farklılıklarında görev kurulamayabilir; hata ekranda görünür.
-5. **Klasör arama:** Önce exe'nin yanı, sonra Masaüstü/İndirilenler/Belgeler (`USERPROFILE` altında). OneDrive'a taşınmış Masaüstü aranmaz; bulunamazsa "Klasörü göster" penceresi açılır.
-
-Gizlilik: Kodda, katalogda ve exe'de kişisel yol/ad yok; konumlar ortam değişkenlerinden (`%LOCALAPPDATA%`, `%USERPROFILE%`, `%ProgramFiles%`, `%ProgramFiles(x86)%`, `%ProgramData%`) gelir.
+1. **Durum geçişi:** Tıklama → "Başlatılıyor…" → 1 sn sonra süreç yaşıyorsa "Açık". Motor geç çökerse 1 sn'lik `dongu` kontrolü yakalar, çıktıyı gösterir. `baslatma_no` eski zamanlayıcıların yeni başlatmayı bozmasını önler.
+2. **Motor çıkarma:** Eski bir motor süreci dosyayı tutarken gömülü sürüm farklıysa başlatma "kullanımda" hatasıyla durur (bilerek).
+3. **Pencere boyu:** `pencere_uydur` içerik boyunu ölçer; CTk'nin iç `_scrollbar` alanına ve konum ölçeğine dayanır. %100 dışı ekran ölçeğinde denenmedi.
+4. **Tepsi iş parçacığı:** menü olayları kuyrukla Tk'ye geçer; `checked`/yazı lambda'ları tepsi iş parçacığından ayarı okur.
+5. **Otomatik başlatma:** `schtasks /Create /XML`; kullanıcı `USERDOMAIN\USERNAME`. Gerçekte kurulup denenmedi.

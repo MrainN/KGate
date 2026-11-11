@@ -1,33 +1,48 @@
-"""GoodbyeDPI Arayüz çekirdeği: arayüz içermeyen mantık (komut, ayar, süreç, otomatik başlatma)."""
-import glob
+"""KGate çekirdeği: arayüz içermeyen mantık (komut, ayar, motor, süreç, otomatik başlatma)."""
+import ctypes
+import datetime
+import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
 from collections import deque
 from xml.sax.saxutils import escape
 
-AD = "GoodbyeDPI-Arayuz"
-# ASCII yol: goodbyedpi'ın Türkçe harfli yolları açabildiği denenmedi, risk alınmıyor.
+AD = "KGate"        # ASCII kimlik: exe adı, ProgramData klasörü, görev adı, olay adı
+BASLIK = "KGate"    # ekranda görünen ad
+
+# ASCII yol: motorun Türkçe harfli yolları açabildiği denenmedi, risk alınmıyor.
 VERI = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), AD)
 AYAR_DOSYASI = os.path.join(VERI, "ayarlar.json")
 BLACKLIST = os.path.join(VERI, "blacklist.txt")
+MOTOR = os.path.join(VERI, "motor")
+CALISAN = os.path.join(VERI, "calisan.txt")
+MOTOR_DOSYALARI = ("goodbyedpi.exe", "WinDivert.dll", "WinDivert64.sys")
 PENCERESIZ = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DONMUS = getattr(sys, "frozen", False)
 EN_AZ_BIR = "Listeden en az bir uygulama aç."
+
+
+class MotorHatasi(Exception):
+    pass
 
 
 def uygulama_klasoru():
     return os.path.dirname(sys.executable if DONMUS else os.path.abspath(__file__))
 
 
+def paket_klasoru():
+    """Uygulamayla gelen dosyaların kökü: derlenmişte geçici açılım klasörü, değilse proje klasörü."""
+    return sys._MEIPASS if DONMUS else uygulama_klasoru()
+
+
 def katalog_yukle():
     # Exe'nin yanındaki katalog.json önce gelir; kullanıcı derlemeden düzenleyebilsin.
-    adaylar = [os.path.join(uygulama_klasoru(), "katalog.json")]
-    if DONMUS:
-        adaylar.append(os.path.join(sys._MEIPASS, "katalog.json"))
-    for yol in adaylar:
+    for kok in dict.fromkeys((uygulama_klasoru(), paket_klasoru())):
+        yol = os.path.join(kok, "katalog.json")
         if os.path.exists(yol):
             with open(yol, encoding="utf-8") as f:
                 return json.load(f)
@@ -36,6 +51,48 @@ def katalog_yukle():
 
 def _calistir(*komut):
     return subprocess.run(komut, capture_output=True, creationflags=PENCERESIZ)
+
+
+def windows_64bit():
+    mimari = os.environ.get("PROCESSOR_ARCHITEW6432") or os.environ.get("PROCESSOR_ARCHITECTURE", "")
+    return mimari.upper() == "AMD64"
+
+
+# ---------- motor (GoodbyeDPI + WinDivert) ----------
+
+def _sha256(yol):
+    with open(yol, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def motor_hazirla(kaynak=None, hedef=MOTOR):
+    """Gömülü motor dosyalarını hedefe çıkarır (eksik ya da farklıysa). goodbyedpi.exe yolunu döner."""
+    kaynak = kaynak or os.path.join(paket_klasoru(), "motor")
+    os.makedirs(hedef, exist_ok=True)
+    for ad in MOTOR_DOSYALARI:
+        k, h = os.path.join(kaynak, ad), os.path.join(hedef, ad)
+        if os.path.exists(h) and _sha256(h) == _sha256(k):
+            continue  # aynıysa hiç yazılmaz; sürücü dosyayı kilitlemiş olsa da sorun olmaz
+        gecici = h + ".yeni"
+        try:
+            shutil.copyfile(k, gecici)
+            os.replace(gecici, h)
+        except OSError as e:
+            if os.path.exists(gecici):
+                os.remove(gecici)
+            raise MotorHatasi(f"Motor dosyası güncellenemedi ({ad} kullanımda). Çalışan engel aşma "
+                              "programını durdurup uygulamayı yeniden aç; olmazsa bilgisayarı yeniden başlat.") from e
+    return os.path.join(hedef, MOTOR_DOSYALARI[0])
+
+
+def lisanslar():
+    """(dosya adı, metin) listesi; Hakkında penceresi için."""
+    klasor = os.path.join(paket_klasoru(), "motor", "licenses")
+    sonuc = []
+    for ad in sorted(os.listdir(klasor)):
+        with open(os.path.join(klasor, ad), encoding="utf-8", errors="replace") as f:
+            sonuc.append((ad, f.read()))
+    return sonuc
 
 
 # ---------- uygulamalar ve alan adları ----------
@@ -89,7 +146,7 @@ def _bul(liste, kimlik):
 
 
 def komut_uret(ayarlar, katalog, blacklist_yolu=BLACKLIST):
-    """GoodbyeDPI argümanları (exe hariç). Ekranda gösterilen ve çalıştırılan komut buradan çıkar."""
+    """Motor argümanları (exe hariç). Ekranda gösterilen ve çalıştırılan komut buradan çıkar."""
     args = list(_bul(katalog["profiller"], ayarlar["profil"])["bayraklar"])
     dns = _bul(katalog["dns"], ayarlar["dns"])
     if dns.get("v4"):
@@ -109,13 +166,53 @@ def komut_metni(ayarlar, katalog):
         return f"(başlatılamaz: {e})"
 
 
+# ---------- çalışan komut (Windows'tan okunur) ----------
+
+def argv_ayir(satir):
+    """Windows'un kendi kuralıyla komut satırını parçalar (CommandLineToArgvW)."""
+    sayi = ctypes.c_int()
+    f = ctypes.windll.shell32.CommandLineToArgvW
+    f.restype = ctypes.POINTER(ctypes.c_wchar_p)
+    p = f(ctypes.c_wchar_p(satir), ctypes.byref(sayi))
+    try:
+        return [p[i] for i in range(sayi.value)]
+    finally:
+        ctypes.windll.kernel32.LocalFree(p)
+
+
+def calisan_komut_oku(pid):
+    betik = ("[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
+             f"(Get-CimInstance Win32_Process -Filter 'ProcessId={int(pid)}').CommandLine")
+    s = _calistir("powershell", "-NoProfile", "-NonInteractive", "-Command", betik)
+    return s.stdout.decode("utf-8", "replace").strip()
+
+
+def komut_eslesiyor(satir, args):
+    return bool(satir) and argv_ayir(satir)[1:] == args
+
+
+def calisan_kaydet(pid, satir, eslesti):
+    os.makedirs(VERI, exist_ok=True)
+    with open(CALISAN, "w", encoding="utf-8") as f:
+        f.write(f"zaman: {datetime.datetime.now().isoformat(timespec='seconds')}\npid: {pid}\n"
+                f"eslesiyor: {'evet' if eslesti else 'hayir'}\nkomut: {satir}\n")
+
+
+def calisan_sil():
+    try:
+        os.remove(CALISAN)
+    except FileNotFoundError:
+        pass
+
+
 # ---------- ayarlar ----------
 
-def varsayilan_ayarlar(katalog, bulunan, exe=None):
+def varsayilan_ayarlar(katalog, bulunan):
     return {
-        "exe": exe,
         "profil": katalog["profiller"][0]["id"],
         "dns": katalog["dns"][0]["id"],
+        "gorunum": "sistem",
+        "animasyon": True,
         "uygulamalar": [{"id": u["id"], "acik": u.get("varsayilan_acik", True)}
                         for u in katalog["uygulamalar"] if u["id"] in bulunan],
     }
@@ -133,10 +230,8 @@ def ayar_yukle(katalog):
         ayarlar = {}
     if "uygulamalar" not in ayarlar:
         ayarlar = {**varsayilan_ayarlar(katalog, bulunan_uygulamalar(katalog)), **ayarlar}
-    ayarlar.setdefault("profil", katalog["profiller"][0]["id"])
-    ayarlar.setdefault("dns", katalog["dns"][0]["id"])
-    if not (ayarlar.get("exe") and os.path.exists(ayarlar["exe"])):
-        ayarlar["exe"] = goodbyedpi_bul()
+    for anahtar, deger in varsayilan_ayarlar(katalog, set()).items():
+        ayarlar.setdefault(anahtar, deger)
     return ayarlar
 
 
@@ -146,27 +241,6 @@ def ayar_kaydet(ayarlar):
     with open(gecici, "w", encoding="utf-8") as f:
         json.dump(ayarlar, f, ensure_ascii=False, indent=2)
     os.replace(gecici, AYAR_DOSYASI)
-
-
-# ---------- goodbyedpi.exe bulma ----------
-
-def klasorden_exe(klasor):
-    for yol in (os.path.join(klasor, "x86_64", "goodbyedpi.exe"), os.path.join(klasor, "goodbyedpi.exe")):
-        if os.path.isfile(yol):
-            return yol
-    return None
-
-
-def goodbyedpi_bul():
-    ev = os.environ.get("USERPROFILE", os.path.expanduser("~"))
-    # Önce exe'nin yanı: paylaşım paketindeki kopya kullanılsın.
-    # shortcut: OneDrive'a yönlendirilmiş Masaüstü aranmaz, şikâyet gelirse SHGetKnownFolderPath kullan.
-    for kok in [uygulama_klasoru()] + [os.path.join(ev, d) for d in ("Desktop", "Downloads", "Documents")]:
-        bulunan = sorted(glob.glob(os.path.join(glob.escape(kok), "*goodbyedpi*", "x86_64", "goodbyedpi.exe")),
-                         reverse=True) or [klasorden_exe(kok)]
-        if bulunan[0]:
-            return bulunan[0]
-    return None
 
 
 # ---------- süreç ----------
@@ -206,6 +280,7 @@ class Calistirici:
                 self.proc.kill()
                 self.proc.wait()
         self.proc = None
+        calisan_sil()
         dns_temizle()
 
 

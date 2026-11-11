@@ -90,17 +90,44 @@ assert x.find(".//t:ExecutionTimeLimit", ns).text == "PT0S"
 komut, arg = c.otomatik_komut()
 assert komut.lower().endswith("pythonw.exe") and arg.endswith("arayuz.py --tray"), (komut, arg)
 
-# 9. GoodbyeDPI arama: kullanıcı klasörü ortam değişkeninden gelir, sabit yol yok.
+# 9. Motor çıkarma: eksik/farklı dosya yazılır, aynısına dokunulmaz, kilitli ve farklıysa açık hata.
 with tempfile.TemporaryDirectory() as d:
-    hedef = os.path.join(d, "Downloads", "GoodbyeDPI-0.2.3", "x86_64")
-    os.makedirs(hedef)
-    open(os.path.join(hedef, "goodbyedpi.exe"), "w").close()
-    eski, os.environ["USERPROFILE"] = os.environ.get("USERPROFILE"), d
+    kaynak, hedef = os.path.join(d, "k"), os.path.join(d, "h")
+    os.makedirs(kaynak)
+    for ad in c.MOTOR_DOSYALARI:
+        with open(os.path.join(kaynak, ad), "wb") as f:
+            f.write(ad.encode() * 100)
+    exe = c.motor_hazirla(kaynak, hedef)
+    assert exe == os.path.join(hedef, "goodbyedpi.exe") and sorted(os.listdir(hedef)) == sorted(c.MOTOR_DOSYALARI)
+    gercek_replace = os.replace
+    c.os.replace = lambda *a: (_ for _ in ()).throw(PermissionError("kilitli"))
     try:
-        assert c.goodbyedpi_bul() == os.path.join(hedef, "goodbyedpi.exe"), c.goodbyedpi_bul()
-        assert c.klasorden_exe(os.path.dirname(hedef)) == os.path.join(hedef, "goodbyedpi.exe")
-        assert c.klasorden_exe(d) is None
+        c.motor_hazirla(kaynak, hedef)  # hepsi aynı: hiç yazmaz, kilit sorun değil
+        with open(os.path.join(hedef, "WinDivert.dll"), "wb") as f:
+            f.write(b"eski")
+        try:
+            c.motor_hazirla(kaynak, hedef)
+            raise AssertionError("kilitli + farklı hata vermeliydi")
+        except c.MotorHatasi as e:
+            assert "WinDivert.dll" in str(e)
+        assert not os.path.exists(os.path.join(hedef, "WinDivert.dll.yeni"))
     finally:
-        os.environ["USERPROFILE"] = eski
+        c.os.replace = gercek_replace
+    c.motor_hazirla(kaynak, hedef)  # kilit yok: farklı dosya düzelir
+    with open(os.path.join(hedef, "WinDivert.dll"), "rb") as f:
+        assert f.read() == b"WinDivert.dll" * 100
+
+# 10. Projedeki gerçek motor dosyaları ve lisanslar yerinde.
+for ad in c.MOTOR_DOSYALARI:
+    assert os.path.isfile(os.path.join(c.paket_klasoru(), "motor", ad)), ad
+adlar = [a for a, _ in c.lisanslar()]
+assert "LICENSE-goodbyedpi.txt" in adlar and "LICENSE-windivert.txt" in adlar, adlar
+
+# 11. Windows'tan okunan komut satırı karşılaştırması.
+args = c.komut_uret(ayar(), K)
+satir = subprocess.list2cmdline([r"C:\ProgramData\KGate\motor\goodbyedpi.exe"] + args)
+assert c.komut_eslesiyor(satir, args)
+assert not c.komut_eslesiyor(satir.replace("1253", "53", 1), args)
+assert not c.komut_eslesiyor("", args)
 
 print("tüm testler geçti")
