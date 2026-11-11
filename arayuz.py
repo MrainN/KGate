@@ -531,6 +531,7 @@ class Uygulama(ctk.CTk):
         self.destroy()
 
     def dongu(self):
+        self.after(100, self.dongu)  # önce yeniden kur: aşağıda bir hata çıksa bile döngü ölmesin
         while not self.q.empty():
             self.q.get()()
         self.tik += 1
@@ -544,7 +545,6 @@ class Uygulama(ctk.CTk):
                 self.durum_guncelle()
                 ipucu = "" if yonetici_mi() else " Yönetici izni yok: uygulamayı kapatıp yeniden aç, 'Evet'e bas."
                 self.hata_goster("GoodbyeDPI kendiliğinden kapandı." + ipucu, cikti or "(çıktı yok)")
-        self.after(100, self.dongu)
 
 
 def main():
