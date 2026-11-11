@@ -44,6 +44,14 @@ sebebi, motorun bir ağ sürücüsü kullanarak internet trafiğine müdahale et
 böyle çalışır. Dosyayı güvendiğin birinden aldıysan izin verebilirsin.
 
 
+GÜVENLİK
+
+KGate çalışma dosyalarını C:\ProgramData\KGate klasöründe tutar ve bu klasörü kendisi korur:
+içine yalnız yönetici izniyle yazılabilir, böylece başka bir program motorun dosyalarını
+değiştiremez. KGate hiçbir yere veri göndermez ve hiçbir şey toplamaz. Seçtiğin DNS sağlayıcısı
+(ör. Yandex) girdiğin site adlarını görür; istemiyorsan DNS kutusundan "Yönlendirme yok"u seç.
+
+
 NASIL KALDIRILIR
 
 1. Saatin yanındaki KGate simgesine sağ tıkla, "Çıkış" de.

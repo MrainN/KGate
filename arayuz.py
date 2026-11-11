@@ -63,11 +63,7 @@ def simge_resmi(boyut, acik):
 
 # ---------- Windows yardımcıları ----------
 
-def yonetici_mi():
-    try:
-        return bool(ctypes.windll.shell32.IsUserAnAdmin())
-    except OSError:
-        return False
+yonetici_mi = c.yonetici_mi
 
 
 def mesaj(metin):
@@ -230,7 +226,12 @@ class Uygulama:
         threading.Thread(target=self.itici, daemon=True).start()
         threading.Thread(target=self.ilk_isler, daemon=True).start()
         threading.Thread(target=self.bekci, daemon=True).start()
-        # WebView2 verisi uygulamanın kendi klasöründe (geliştirmede ayrı klasör).
+        # Sayfa gömülü HTML; dosya ve ağ erişimine gerek yok. İndirme ve file:// kapalı,
+        # geliştirici araçları ve uzak hata ayıklama zaten debug=False ile kapalı.
+        webview.settings["ALLOW_FILE_URLS"] = False
+        webview.settings["ALLOW_DOWNLOADS"] = False
+        webview.settings["REMOTE_DEBUGGING_PORT"] = None
+        # WebView2 verisi uygulamanın korumalı klasöründe (geliştirmede ayrı klasör).
         webview.start(storage_path=os.path.join(c.VERI, "webview"))
         self.bitti = True
 
@@ -610,6 +611,13 @@ def main():
         mesaj(f"{c.BASLIK} penceresini çizmek için Windows'un “Microsoft Edge WebView2” bileşeni gerekiyor, "
               "bu bilgisayarda bulunamadı.\n\nMicrosoft'un sitesinden “WebView2 Runtime” indirip kur, "
               f"sonra {c.BASLIK}'i yeniden aç.")
+        return
+    try:
+        # Veri klasörü (ayarlar, motor, simgeler, webview) her yükseltilmiş açılışta korunur:
+        # yönetici/SYSTEM tam, Users yalnız okuma. Ayar ve motor dosyaları bundan sonra okunur.
+        c.veri_hazirla()
+    except c.MotorHatasi as e:
+        mesaj(str(e))
         return
     olay = tek_kopya()
     if olay is None:

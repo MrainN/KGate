@@ -160,4 +160,106 @@ with tempfile.TemporaryDirectory() as d:
     open(bos, "wb").close()
     assert c.simge_veri(bos, d) is None and c.simge_veri(None, d) is None
 
+
+# 14. Katalog doğrulama: izin verilmeyen bayrak, bozuk IP, geçersiz port ve alan adı reddedilir.
+import copy
+
+
+def bozuk(degis):
+    k = copy.deepcopy(K)
+    degis(k)
+    try:
+        c.katalog_dogrula(k)
+    except (ValueError, KeyError, TypeError):
+        return
+    raise AssertionError("reddedilmeliydi")
+
+
+assert c.katalog_dogrula(copy.deepcopy(K)) is not None
+bozuk(lambda k: k["profiller"][0]["bayraklar"].append("--blacklist"))
+bozuk(lambda k: k["profiller"][0]["bayraklar"].append(r"C:\Users\x\kotu.txt"))
+bozuk(lambda k: k["profiller"][0].__setitem__("bayraklar", ["-5", "--set-ttl", "5 & calc"]))
+bozuk(lambda k: k["dns"][0].__setitem__("v4", "77.88.8.8 --blacklist x"))
+bozuk(lambda k: k["dns"][0].__setitem__("v4", "999.1.1.1"))
+bozuk(lambda k: k["dns"][0].__setitem__("v6", "77.88.8.8"))
+bozuk(lambda k: k["dns"][0].__setitem__("v4_port", 70000))
+bozuk(lambda k: k["dns"][0].__setitem__("v4_port", "1253"))
+bozuk(lambda k: k["uygulamalar"][0]["alanlar"].append("kotu .com"))
+bozuk(lambda k: k["uygulamalar"][0]["alanlar"].append("localhost"))
+bozuk(lambda k: k["uygulamalar"][0].__setitem__("tur", "exe"))
+bozuk(lambda k: k.__setitem__("profiller", []))
+bozuk(lambda k: k.__setitem__("dns", "yandex"))
+
+# 15. Ayar doğrulama: tanınmayan profil/DNS, bozuk giriş ve kötü alan adı süzülür.
+kirli = {"profil": "../../kotu", "dns": "yok yok", "gorunum": "x", "animasyon": "evet",
+         "uygulamalar": [{"id": "discord", "acik": 1, "alanlar": ["discord.com", "kotu adres", 5]},
+                         {"id": "../kacis", "acik": True},
+                         {"id": "ozel-1", "acik": True, "tur": "motor", "exe": r"C:\yok\yok.exe",
+                          "ad": "x" * 200, "alanlar": "discord.com"},
+                         "metin", {"acik": True}]}
+t = c.ayar_dogrula(kirli, K)
+assert "profil" not in t and "dns" not in t and t["gorunum"] == "sistem" and t["animasyon"] is True
+assert [g["id"] for g in t["uygulamalar"]] == ["discord", "ozel-1"], t["uygulamalar"]
+assert t["uygulamalar"][0] == {"id": "discord", "acik": True, "alanlar": ["discord.com"]}
+assert "tur" not in t["uygulamalar"][1] and "exe" not in t["uygulamalar"][1]
+assert t["uygulamalar"][1]["alanlar"] == [] and len(t["uygulamalar"][1]["ad"]) == 60
+# Süzülen ayarla üretilen komut yine varsayılan: tanınmayan profil/DNS komuta giremez.
+tam = {**c.varsayilan_ayarlar(K, HEPSI), **c.ayar_dogrula({"profil": "kotu", "dns": "kotu"}, K)}
+assert c.komut_uret(tam, K) == TEMEL
+
+# 16. Alan adı deseni: boşluk, iki nokta, tırnak, bayrak gibi şeyler listeye girmez.
+assert c.alan_temizle("--blacklist C:\\x.txt\nornek.com\n-kotu.com\nkotu_.com\na.b") == ["ornek.com", "a.b"]
+assert c.alan_temizle('a"b.com\nüç.com\n1.2.3.4:53\nx.com') == ["x.com"]  # tırnak, Türkçe harf, port reddedilir
+
+# 17. Motor klasörü temizliği: beklenmeyen dosya ve klasör silinir, motor dosyaları kalır.
+with tempfile.TemporaryDirectory() as d:
+    for ad in c.MOTOR_DOSYALARI:
+        open(os.path.join(d, ad), "wb").close()
+    open(os.path.join(d, "version.dll"), "wb").close()  # exe'nin yanına konan DLL
+    os.makedirs(os.path.join(d, "altklasor"))
+    open(os.path.join(d, "altklasor", "x.txt"), "wb").close()
+    silinen = c.motor_temizle(d)
+    assert sorted(silinen) == ["altklasor", "version.dll"], silinen
+    assert sorted(os.listdir(d)) == sorted(c.MOTOR_DOSYALARI)
+
+# 18. Bağlantı (junction/symlink) denetimi: normal klasör geçer, junction reddedilir.
+with tempfile.TemporaryDirectory() as d:
+    gercek, bag = os.path.join(d, "gercek"), os.path.join(d, "bag")
+    os.makedirs(gercek)
+    c._baglanti_denetle(gercek)  # normal klasör: hata yok
+    assert not c._baglanti_mi(gercek)
+    if subprocess.run(["cmd", "/c", "mklink", "/J", bag, gercek], capture_output=True).returncode == 0:
+        assert c._baglanti_mi(bag)
+        try:
+            c._baglanti_denetle(os.path.join(bag, "motor"))
+            raise AssertionError("bağlantı reddedilmeliydi")
+        except c.MotorHatasi as e:
+            assert "bağlantı" in str(e)
+        os.rmdir(bag)
+    # Geliştirmede/yönetici yokken veri_hazirla klasörleri kurar, ACL adımını atlar.
+    kok = os.path.join(d, "veri")
+    assert c.veri_hazirla(kok) == []
+    assert os.path.isdir(os.path.join(kok, "motor")) and os.path.isdir(os.path.join(kok, "simgeler"))
+
+# 19. Motor çıkarma sonunda özetler doğrulanır (çıkarmadan sonra değişen dosya yakalanır).
+with tempfile.TemporaryDirectory() as d:
+    kaynak, hedef = os.path.join(d, "k"), os.path.join(d, "h")
+    os.makedirs(kaynak)
+    for ad in c.MOTOR_DOSYALARI:
+        with open(os.path.join(kaynak, ad), "wb") as f:
+            f.write(ad.encode())
+    c.motor_hazirla(kaynak, hedef)
+    gercek_replace = c.os.replace
+    c.os.replace = lambda *a: None  # kopya hedefe hiç taşınmıyormuş gibi davran
+    try:
+        with open(os.path.join(hedef, "goodbyedpi.exe"), "wb") as f:
+            f.write(b"degistirildi")
+        try:
+            c.motor_hazirla(kaynak, hedef)
+            raise AssertionError("doğrulama hata vermeliydi")
+        except c.MotorHatasi as e:
+            assert "doğrulanamadı" in str(e), str(e)
+    finally:
+        c.os.replace = gercek_replace
+
 print("tüm testler geçti")

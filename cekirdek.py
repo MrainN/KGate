@@ -6,6 +6,7 @@ import datetime
 import glob
 import hashlib
 import io
+import ipaddress
 import json
 import os
 import re
@@ -19,7 +20,17 @@ from xml.sax.saxutils import escape
 AD = "KGate"        # ASCII kimlik: exe adı, ProgramData klasörü, görev adı, olay adı
 BASLIK = "KGate"    # ekranda görünen ad
 
-GELISTIRME = "--yonetici-yok" in sys.argv  # geliştirme: yönetici izni yok, ayrı veri klasörü, ayrı tek-kopya olayı
+def yonetici_mi():
+    try:
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except OSError:
+        return False
+
+
+YONETICI = yonetici_mi()
+# Geliştirme: yönetici izni yok, ayrı veri klasörü, ayrı tek-kopya olayı.
+# Yönetici izniyle açılmışsa bayrak yok sayılır: yükseltilmiş süreç her zaman korumalı gerçek klasörü kullanır.
+GELISTIRME = "--yonetici-yok" in sys.argv and not YONETICI
 
 # ASCII yol: motorun Türkçe harfli yolları açabildiği denenmedi, risk alınmıyor.
 # Geliştirmede ayrı klasör: gerçek kurulumun ayarlarına ve çalışan motor dosyalarına dokunulmasın.
@@ -48,13 +59,72 @@ def paket_klasoru():
     return sys._MEIPASS if DONMUS else uygulama_klasoru()
 
 
+# Motora verilebilecek profil bayrakları. Liste dışındaki her şey reddedilir: katalog dosyası
+# yükseltilmiş sürecin komut satırını belirler, oraya --blacklist, yol ya da başka bayrak giremez.
+PROFIL_BAYRAKLARI = {"-1", "-2", "-3", "-4", "-5", "-6", "-7", "-8", "-9", "-a", "-b", "-e", "-f", "-k", "-m",
+                     "-n", "-p", "-q", "-r", "-s", "-t", "-w", "--set-ttl", "--auto-ttl", "--min-ttl",
+                     "--wrong-chksum", "--wrong-seq", "--native-frag", "--reverse-frag", "--max-payload"}
+ALAN_DESENI = re.compile(r"^(?!-)[a-z0-9-]{1,63}(?:\.(?!-)[a-z0-9-]{1,63})+$")
+
+
+def _metin(deger, uzunluk=80):
+    if not isinstance(deger, str) or not deger.strip() or len(deger) > uzunluk:
+        raise ValueError(f"geçersiz metin: {deger!r}")
+    return deger
+
+
+def _port(deger):
+    if isinstance(deger, bool) or not isinstance(deger, int) or not 1 <= deger <= 65535:
+        raise ValueError(f"geçersiz port: {deger!r}")
+    return deger
+
+
+def katalog_dogrula(k):
+    """Katalogu doğrular (bayraklar listeden, IP'ler ipaddress ile, portlar 1-65535, alan adları desenle)."""
+    if not isinstance(k, dict):
+        raise ValueError("katalog bir nesne değil")
+    for bolum in ("uygulamalar", "dns", "profiller"):
+        if not isinstance(k.get(bolum), list) or not k[bolum]:
+            raise ValueError(f"katalog: {bolum} eksik")
+    for p in k["profiller"]:
+        _metin(p["id"], 40)
+        _metin(p["ad"])
+        for b in p["bayraklar"]:
+            # bayrak listeden, değer sayı (ör. --set-ttl 5)
+            if b not in PROFIL_BAYRAKLARI and not (isinstance(b, str) and b.isdigit() and len(b) <= 5):
+                raise ValueError(f"katalog: izin verilmeyen bayrak {b!r}")
+    for d in k["dns"]:
+        _metin(d["id"], 40)
+        _metin(d["ad"])
+        _metin(d["aciklama"], 200)
+        for anahtar, sinif in (("v4", ipaddress.IPv4Address), ("v6", ipaddress.IPv6Address)):
+            if d.get(anahtar):
+                sinif(_metin(d[anahtar], 45))
+                _port(d[f"{anahtar}_port"])
+    for u in k["uygulamalar"]:
+        _metin(u["id"], 40)
+        _metin(u["ad"])
+        if u.get("tur") not in ("alan", "tarayici"):
+            raise ValueError(f"katalog: geçersiz tür {u.get('tur')!r}")
+        for a in u.get("alanlar", []):
+            if not ALAN_DESENI.match(_metin(a, 253)):
+                raise ValueError(f"katalog: geçersiz alan adı {a!r}")
+    return k
+
+
 def katalog_yukle():
-    # Exe'nin yanındaki katalog.json önce gelir; kullanıcı derlemeden düzenleyebilsin.
-    for kok in dict.fromkeys((uygulama_klasoru(), paket_klasoru())):
+    # Derlenmiş üretim sürümünde yalnız gömülü katalog okunur: exe'nin yanındaki dosya kullanıcının
+    # yazabildiği bir klasörde olur ve yükseltilmiş sürecin komutunu belirlemesi gerekmez.
+    kokler = (paket_klasoru(),) if DONMUS and not GELISTIRME else (uygulama_klasoru(), paket_klasoru())
+    for kok in dict.fromkeys(kokler):
         yol = os.path.join(kok, "katalog.json")
         if os.path.exists(yol):
             with open(yol, encoding="utf-8") as f:
-                return json.load(f)
+                ham = json.load(f)
+            try:
+                return katalog_dogrula(ham)
+            except (KeyError, TypeError, ValueError) as e:
+                raise ValueError(f"katalog.json geçersiz: {e}") from e
     raise FileNotFoundError("katalog.json bulunamadı")
 
 
@@ -74,6 +144,73 @@ def _sha256(yol):
         return hashlib.sha256(f.read()).hexdigest()
 
 
+# Yerleşik SID'ler (bu Windows Türkçe; grup adları yerelleştirilmiş olduğu için ad değil SID kullanılır).
+KORUMALI_HAKLAR = ("*S-1-5-18:(OI)(CI)(F)",       # NT AUTHORITY\SYSTEM: tam
+                   "*S-1-5-32-544:(OI)(CI)(F)",  # BUILTIN\Administrators: tam
+                   "*S-1-5-32-545:(OI)(CI)(RX)")  # BUILTIN\Users: yalnız oku + çalıştır
+YONETICILER = "*S-1-5-32-544"
+
+
+def _baglanti_mi(yol):
+    """Klasör/dosya bir junction ya da symlink mi (reparse point)."""
+    nitelik = ctypes.windll.kernel32.GetFileAttributesW(yol)
+    return nitelik != 0xFFFFFFFF and bool(nitelik & 0x400)  # FILE_ATTRIBUTE_REPARSE_POINT
+
+
+def _baglanti_denetle(yol):
+    """Yol üzerindeki hiçbir parça reparse point olmasın; yoksa yazma başka bir yere yönlenebilir."""
+    parcalar, kalan = [], yol
+    while True:
+        parcalar.append(kalan)
+        ust = os.path.dirname(kalan)
+        if ust == kalan:
+            break
+        kalan = ust
+    for p in parcalar:
+        if os.path.exists(p) and _baglanti_mi(p):
+            raise MotorHatasi(f"Güvenlik: {p} bir bağlantı (junction/symlink). Klasörü silip uygulamayı yeniden aç.")
+
+
+def motor_temizle(hedef=MOTOR):
+    """Motor klasöründe beklenmeyen dosya bırakmaz (exe'nin yanına konan DLL çalıştırılmasın). Silinenleri döner."""
+    silinen = []
+    for ad in os.listdir(hedef):
+        if ad in MOTOR_DOSYALARI:
+            continue
+        yol = os.path.join(hedef, ad)
+        try:
+            if not os.path.isdir(yol):
+                os.remove(yol)
+            elif _baglanti_mi(yol):
+                os.rmdir(yol)  # bağlantının içine girilmez, yalnız bağlantı silinir
+            else:
+                shutil.rmtree(yol)
+            silinen.append(ad)
+        except OSError:
+            pass
+    return silinen
+
+
+def veri_hazirla(kok=None):
+    """Veri klasörünü kurar ve korur: yönetici/SYSTEM tam, Users yalnız okuma; devralma kapalı.
+    Yükseltilmiş her açılışta yeniden uygulanır. Geliştirmede (yönetici yok) ACL adımları atlanır."""
+    kok = kok or VERI
+    _baglanti_denetle(kok)
+    for yol in (kok, os.path.join(kok, "motor"), os.path.join(kok, "simgeler")):
+        os.makedirs(yol, exist_ok=True)
+        _baglanti_denetle(yol)
+    if GELISTIRME or not YONETICI:
+        return []  # ACL yönetici izni ister; geliştirmede sessizce atlanır
+    # Sahibi yöneticilere al (klasörü başka bir kullanıcı önceden oluşturmuş olabilir), alt öğelerin
+    # kendi ACE'lerini temizle, sonra kökte devralmayı kapat ve yalnız bu üç hakkı bırak.
+    _calistir("icacls", kok, "/setowner", YONETICILER, "/T", "/C", "/Q")
+    _calistir("icacls", kok, "/reset", "/T", "/C", "/Q")
+    s = _calistir("icacls", kok, "/inheritance:r", "/grant:r", *KORUMALI_HAKLAR)
+    if s.returncode != 0:
+        raise MotorHatasi("Veri klasörünün izinleri ayarlanamadı: " + s.stdout.decode("mbcs", "replace").strip())
+    return motor_temizle(os.path.join(kok, "motor"))
+
+
 def motor_hazirla(kaynak=None, hedef=MOTOR):
     """Gömülü motor dosyalarını hedefe çıkarır (eksik ya da farklıysa). goodbyedpi.exe yolunu döner."""
     kaynak = kaynak or os.path.join(paket_klasoru(), "motor")
@@ -91,6 +228,10 @@ def motor_hazirla(kaynak=None, hedef=MOTOR):
                 os.remove(gecici)
             raise MotorHatasi(f"Motor dosyası güncellenemedi ({ad} kullanımda). Çalışan engel aşma "
                               "programını durdurup uygulamayı yeniden aç; olmazsa bilgisayarı yeniden başlat.") from e
+    # Başlatmadan hemen önce son denetim: diskteki dosyalar gömülü olanlarla birebir aynı olmalı.
+    for ad in MOTOR_DOSYALARI:
+        if _sha256(os.path.join(hedef, ad)) != _sha256(os.path.join(kaynak, ad)):
+            raise MotorHatasi(f"Motor dosyası doğrulanamadı ({ad}). {VERI} klasörünü silip uygulamayı yeniden aç.")
     return os.path.join(hedef, MOTOR_DOSYALARI[0])
 
 
@@ -217,7 +358,7 @@ def alan_temizle(metin):
     for parca in metin.replace(",", "\n").split():
         p = parca.strip().lower().split("://")[-1].split("/")[0].lstrip("*.").strip(".")
         # shortcut: Türkçe harfli (IDN) alan adları atlanır; gerekirse punycode'a çevir.
-        if len(p) >= 2 and p.isascii() and p not in sonuc:
+        if len(p) <= 253 and ALAN_DESENI.match(p) and p not in sonuc:
             sonuc.append(p)
     return sonuc
 
@@ -321,6 +462,44 @@ def varsayilan_ayarlar(katalog, bulunan):
     }
 
 
+KIMLIK_DESENI = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+
+def ayar_dogrula(ayarlar, katalog):
+    """Diskten gelen ayarları süzer: tanınmayan/bozuk değer varsayılana döner, listeler temizlenir.
+    Ayar dosyası yükseltilmiş sürecin davranışını belirler; içeriğine güvenilmez."""
+    temiz = dict(ayarlar) if isinstance(ayarlar, dict) else {}
+    if temiz.get("profil") not in {p["id"] for p in katalog["profiller"]}:
+        temiz.pop("profil", None)
+    if temiz.get("dns") not in {d["id"] for d in katalog["dns"]}:
+        temiz.pop("dns", None)
+    if temiz.get("gorunum") not in ("sistem", "koyu", "acik"):
+        temiz["gorunum"] = "sistem"
+    temiz["animasyon"] = bool(temiz.get("animasyon", True))
+    girisler = temiz.get("uygulamalar")
+    if not isinstance(girisler, list):
+        temiz.pop("uygulamalar", None)
+        return temiz
+    yeni = []
+    for g in girisler:
+        if not isinstance(g, dict) or not isinstance(g.get("id"), str) or not KIMLIK_DESENI.match(g["id"]):
+            continue
+        s = {"id": g["id"], "acik": bool(g.get("acik"))}
+        if isinstance(g.get("ad"), str):
+            s["ad"] = g["ad"].strip()[:60]
+        if g.get("tur") in ("alan", "tarayici"):
+            s["tur"] = g["tur"]
+        if g.get("alanlar") is not None:
+            s["alanlar"] = alan_temizle("\n".join(a for a in g["alanlar"] if isinstance(a, str))
+                                        if isinstance(g["alanlar"], list) else "")
+        exe = g.get("exe")
+        if isinstance(exe, str) and exe.lower().endswith(".exe") and os.path.isfile(exe):
+            s["exe"] = exe
+        yeni.append(s)
+    temiz["uygulamalar"] = yeni
+    return temiz
+
+
 def ayar_yukle(katalog):
     try:
         with open(AYAR_DOSYASI, encoding="utf-8") as f:
@@ -331,6 +510,7 @@ def ayar_yukle(katalog):
         # Bozuk dosyanın üstüne yazmadan önce sakla; kullanıcının eklediği girişler kaybolmasın.
         os.replace(AYAR_DOSYASI, AYAR_DOSYASI + ".bozuk")
         ayarlar = {}
+    ayarlar = ayar_dogrula(ayarlar, katalog)
     if "uygulamalar" not in ayarlar:
         ayarlar = {**varsayilan_ayarlar(katalog, bulunan_uygulamalar(katalog)), **ayarlar}
     for anahtar, deger in varsayilan_ayarlar(katalog, set()).items():
@@ -407,7 +587,15 @@ def baskasini_durdur():
 
 def otomatik_komut():
     if DONMUS:
-        return sys.executable, "--tray"
+        # Görev exe'yi yükseltilmiş çalıştırır. Masaüstü gibi kullanıcının yazabildiği bir yerdeki exe'yi
+        # gösterirse o dosya değiştirilip yönetici haklarıyla çalıştırılabilirdi; bu yüzden korumalı
+        # klasöre kopya alınır ve görev kopyayı gösterir. (Kopya yalnız bu anahtar açılırken yenilenir.)
+        hedef = os.path.join(VERI, AD + ".exe")
+        if not (os.path.exists(hedef) and _sha256(hedef) == _sha256(sys.executable)):
+            os.makedirs(VERI, exist_ok=True)
+            shutil.copyfile(sys.executable, hedef + ".yeni")
+            os.replace(hedef + ".yeni", hedef)
+        return hedef, "--tray"
     pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
     betik = os.path.join(uygulama_klasoru(), "arayuz.py")
     return (pyw if os.path.exists(pyw) else sys.executable), subprocess.list2cmdline([betik, "--tray"])
@@ -442,8 +630,12 @@ def otomatik_ayarla(ac):
     kullanici = f'{os.environ.get("USERDOMAIN", "")}\\{os.environ.get("USERNAME", "")}'
     os.makedirs(VERI, exist_ok=True)
     yol = os.path.join(VERI, "gorev.xml")
+    try:
+        metin = gorev_xml(*otomatik_komut(), kullanici)
+    except OSError:
+        return False  # korumalı klasöre exe kopyalanamadı: görev kurulmaz
     with open(yol, "w", encoding="utf-16") as f:
-        f.write(gorev_xml(*otomatik_komut(), kullanici))
+        f.write(metin)
     try:
         return _calistir("schtasks", "/Create", "/TN", AD, "/XML", yol, "/F").returncode == 0
     finally:
