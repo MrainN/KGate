@@ -1,9 +1,14 @@
 """KGate çekirdeği: arayüz içermeyen mantık (komut, ayar, motor, süreç, otomatik başlatma)."""
+import base64
 import ctypes
+import ctypes.wintypes
 import datetime
+import glob
 import hashlib
+import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,12 +19,16 @@ from xml.sax.saxutils import escape
 AD = "KGate"        # ASCII kimlik: exe adı, ProgramData klasörü, görev adı, olay adı
 BASLIK = "KGate"    # ekranda görünen ad
 
+GELISTIRME = "--yonetici-yok" in sys.argv  # geliştirme: yönetici izni yok, ayrı veri klasörü, ayrı tek-kopya olayı
+
 # ASCII yol: motorun Türkçe harfli yolları açabildiği denenmedi, risk alınmıyor.
-VERI = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), AD)
+# Geliştirmede ayrı klasör: gerçek kurulumun ayarlarına ve çalışan motor dosyalarına dokunulmasın.
+VERI = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), AD + ("-dev" if GELISTIRME else ""))
 AYAR_DOSYASI = os.path.join(VERI, "ayarlar.json")
 BLACKLIST = os.path.join(VERI, "blacklist.txt")
 MOTOR = os.path.join(VERI, "motor")
 CALISAN = os.path.join(VERI, "calisan.txt")
+SIMGELER = os.path.join(VERI, "simgeler")
 MOTOR_DOSYALARI = ("goodbyedpi.exe", "WinDivert.dll", "WinDivert64.sys")
 PENCERESIZ = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DONMUS = getattr(sys, "frozen", False)
@@ -108,6 +117,100 @@ def uygulamalar(ayarlar, katalog):
     return [{**kat.get(g["id"], {}), **g} for g in ayarlar["uygulamalar"]]
 
 
+# ---------- uygulama simgeleri (kullanıcının kendi kurulumundan çıkarılır; exe'ye logo gömülmez) ----------
+
+def simge_exe(desenler):
+    """Ortam değişkenli, * jokerli desenlerden ilk eşleşen exe; bir desende birden çok sürüm varsa en yenisi."""
+    for desen in desenler:
+        eksik = []
+
+        def degisken(m):
+            deger = os.environ.get(m.group(1))
+            if deger is None:
+                eksik.append(m.group(1))
+            return glob.escape(deger or "")  # değerdeki [ ] gibi karakterler joker sayılmasın
+        yol = re.sub(r"%([^%]+)%", degisken, desen)
+        adaylar = [] if eksik else [a for a in glob.glob(yol) if os.path.isfile(a)]
+        if adaylar:
+            return max(adaylar, key=os.path.getmtime)
+    return None
+
+
+def uygulama_exe(u):
+    """Simgesi alınacak exe: kendi eklenen girişte seçilen program, katalogda "simge" desenleri."""
+    if u.get("exe"):
+        return u["exe"] if os.path.isfile(u["exe"]) else None
+    return simge_exe(u.get("simge", []))
+
+
+def simge_cikar(exe, boyut=64):
+    """Exe'nin kendi simgesini boyut×boyut PNG baytı olarak döner; olmazsa None."""
+    from PIL import Image
+    w = ctypes.wintypes
+    u32, g32 = ctypes.WinDLL("user32"), ctypes.WinDLL("gdi32")
+    u32.PrivateExtractIconsW.argtypes = [w.LPCWSTR, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                         ctypes.POINTER(w.HICON), ctypes.POINTER(w.UINT), w.UINT, w.UINT]
+    u32.PrivateExtractIconsW.restype = w.UINT
+    u32.DrawIconEx.argtypes = [w.HDC, ctypes.c_int, ctypes.c_int, w.HICON, ctypes.c_int, ctypes.c_int,
+                               w.UINT, w.HBRUSH, w.UINT]
+    u32.DestroyIcon.argtypes = [w.HICON]
+    g32.CreateCompatibleDC.argtypes = [w.HDC]
+    g32.CreateCompatibleDC.restype = w.HDC
+    g32.CreateDIBSection.argtypes = [w.HDC, ctypes.c_void_p, w.UINT, ctypes.POINTER(ctypes.c_void_p), w.HANDLE, w.DWORD]
+    g32.CreateDIBSection.restype = w.HBITMAP
+    g32.SelectObject.argtypes = [w.HDC, w.HGDIOBJ]
+    g32.SelectObject.restype = w.HGDIOBJ
+    g32.DeleteObject.argtypes = [w.HGDIOBJ]
+    g32.DeleteDC.argtypes = [w.HDC]
+
+    hicon, kimlik = w.HICON(), w.UINT()
+    if u32.PrivateExtractIconsW(exe, 0, boyut, boyut, ctypes.byref(hicon), ctypes.byref(kimlik), 1, 0) != 1 or not hicon:
+        return None
+    # BITMAPINFOHEADER: 40 bayt, 32 bit, negatif yükseklik = satırlar yukarıdan aşağı
+    bmi = (ctypes.c_int32 * 10)(40, boyut, -boyut, 1 | (32 << 16), 0, 0, 0, 0, 0, 0)
+    bitler = ctypes.c_void_p()
+    hdc = g32.CreateCompatibleDC(None)
+    hbm = g32.CreateDIBSection(hdc, bmi, 0, ctypes.byref(bitler), None, 0)
+    try:
+        if not hbm:
+            return None
+        eski = g32.SelectObject(hdc, hbm)
+        u32.DrawIconEx(hdc, 0, 0, hicon, boyut, boyut, 0, None, 3)  # DI_NORMAL
+        ham = ctypes.string_at(bitler, boyut * boyut * 4)
+        g32.SelectObject(hdc, eski)
+    finally:
+        if hbm:
+            g32.DeleteObject(hbm)
+        g32.DeleteDC(hdc)
+        u32.DestroyIcon(hicon)
+    im = Image.frombuffer("RGBA", (boyut, boyut), ham, "raw", "BGRA", 0, 1)
+    if im.getextrema()[3][1] == 0:  # alfa kanalı olmayan eski simge: hepsi saydam çıktı, opak kabul et
+        im.putalpha(255)
+    tampon = io.BytesIO()
+    im.save(tampon, "PNG")
+    return tampon.getvalue()
+
+
+def simge_veri(exe, klasor=SIMGELER):
+    """Arayüz için data: URL ya da None. Önbellek anahtarı yol + boyut + değişme zamanı; program güncellenince yenilenir."""
+    try:
+        st = os.stat(exe)
+    except (OSError, TypeError, ValueError):
+        return None
+    ad = hashlib.sha1(f"{exe.lower()}|{st.st_size}|{int(st.st_mtime)}".encode()).hexdigest()[:16] + ".png"
+    yol = os.path.join(klasor, ad)
+    if not os.path.exists(yol):
+        png = simge_cikar(exe)
+        if not png:
+            return None
+        os.makedirs(klasor, exist_ok=True)
+        with open(yol + ".yeni", "wb") as f:
+            f.write(png)
+        os.replace(yol + ".yeni", yol)
+    with open(yol, "rb") as f:
+        return "data:image/png;base64," + base64.b64encode(f.read()).decode("ascii")
+
+
 def alan_temizle(metin):
     """Kullanıcı yazısını temiz alan adı listesine çevirir (satır/virgül/boşlukla ayrılmış)."""
     sonuc = []
@@ -128,7 +231,7 @@ def kapsam(ayarlar, katalog):
         return True, []
     alanlar = alan_temizle("\n".join(a for u in acik for a in u.get("alanlar", [])))
     if not alanlar:
-        raise ValueError("Açık uygulamaların hiç alan adı yok. Gelişmiş bölümünden ekle.")
+        raise ValueError("Açık uygulamaların hiç adresi yok. Ayarlar > Kendi eklediklerin bölümünden ekle.")
     return False, alanlar
 
 

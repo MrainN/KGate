@@ -130,4 +130,34 @@ assert c.komut_eslesiyor(satir, args)
 assert not c.komut_eslesiyor(satir.replace("1253", "53", 1), args)
 assert not c.komut_eslesiyor("", args)
 
+# 12. Simge yolu: ortam değişkeni + joker, birden çok sürümde en yenisi, eksik değişken ya da dosya yoksa None.
+with tempfile.TemporaryDirectory() as d:
+    kok = os.path.join(d, "a[b]")  # köşeli parantez joker sayılmamalı
+    for i, surum in enumerate(("app-1.0", "app-2.0")):
+        os.makedirs(os.path.join(kok, surum))
+        yol = os.path.join(kok, surum, "X.exe")
+        open(yol, "wb").close()
+        os.utime(yol, (1000 + i, 1000 + i))
+    os.environ["KGATE_TEST"] = kok
+    assert c.simge_exe([r"%KGATE_TEST%\app-*\X.exe"]) == os.path.join(kok, "app-2.0", "X.exe")
+    assert c.simge_exe([r"%KGATE_TEST%\yok\*.exe", r"%KGATE_TEST%\app-1.0\X.exe"]) == os.path.join(kok, "app-1.0", "X.exe")
+    assert c.simge_exe([r"%KGATE_YOK_DEGISKEN%\app-*\X.exe"]) is None
+    assert c.simge_exe([]) is None
+    assert c.uygulama_exe({"exe": os.path.join(kok, "app-1.0", "X.exe")}) == os.path.join(kok, "app-1.0", "X.exe")
+    assert c.uygulama_exe({"exe": os.path.join(kok, "silindi.exe")}) is None
+    del os.environ["KGATE_TEST"]
+    assert all("simge" in u for u in K["uygulamalar"])
+
+# 13. Simge çıkarma: gerçek bir exe (python) PNG verir, önbelleğe bir kez yazılır; simgesiz dosya None.
+with tempfile.TemporaryDirectory() as d:
+    import sys
+    png = c.simge_cikar(sys.executable)
+    assert png and png[:8] == b"\x89PNG\r\n\x1a\n", png[:8]
+    v1 = c.simge_veri(sys.executable, d)
+    assert v1.startswith("data:image/png;base64,") and len(os.listdir(d)) == 1
+    assert c.simge_veri(sys.executable, d) == v1 and len(os.listdir(d)) == 1
+    bos = os.path.join(d, "bos.exe")
+    open(bos, "wb").close()
+    assert c.simge_veri(bos, d) is None and c.simge_veri(None, d) is None
+
 print("tüm testler geçti")

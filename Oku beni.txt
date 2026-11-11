@@ -1,0 +1,66 @@
+KGate
+
+KGate, Türkiye'de erişimi engellenen sitelere ve uygulamalara (Discord, Roblox gibi)
+bağlanabilmen için bilgisayarında çalışan küçük bir programdır. İçinde GoodbyeDPI adlı
+açık kaynak bir "engel aşma" motoru vardır; KGate onu senin yerine açıp kapatır.
+Kurulum gerekmez, tek dosyadır.
+
+
+NASIL BAŞLATILIR
+
+1. Zip dosyasındaysan önce sağ tıkla, "Tümünü ayıkla" de. Zip'in içinden çalıştırma.
+2. KGate.exe dosyasına çift tıkla.
+3. Windows "Bu uygulamanın cihazınızda değişiklik yapmasına izin vermek istiyor musunuz?"
+   diye sorar. "Evet"e bas. Bu izin gerekli: motor internet trafiğine ancak bu izinle dokunabilir.
+4. Açılan pencerede soldaki büyük yuvarlak düğmeye bas. Turuncu olup "Açık — engeller aşılıyor"
+   yazınca çalışıyor demektir. Kapatmak için aynı düğmeye tekrar bas.
+
+
+KUTULAR
+
+- Uygulamalar: Hangi uygulamalar için engel aşılsın, buradan seçersin. Bir tarayıcı (Chrome,
+  Edge) açıksa bütün sitelere uygulanır. "Ekle" ile listeye başka uygulama ya da site ekleyebilirsin.
+- DNS: Site adreslerini kimin bulacağını seçersin. Önerilen Yandex'tir; bir şey bozulursa ona dön.
+
+Kutuya tıklayınca büyür, içindekiler görünür. Kapatmak için çarpıya, kutuya ya da Esc tuşuna bas.
+Sağ üstteki güneş/ay düğmesi açık ve koyu görünüm arasında geçiş yapar. Çark düğmesi ayarları açar.
+
+
+ÖNEMLİ
+
+- Bir ayarı değiştirdikten sonra açık tarayıcıyı ve uygulamaları kapatıp yeniden aç.
+  Değişiklik ancak öyle etki eder.
+- Çalışmazsa: Ayarlar > "Engel aşma ayarı" bölümünde sıradakini (Ayar 2, Ayar 3...) dene.
+  Bozulursa "Çalışan ayara dön" düğmesine bas.
+- Pencereyi kapatınca KGate kapanmaz; saatin yanındaki simgede çalışmaya devam eder.
+  Simgeye tıklayınca pencere geri gelir. Tamamen kapatmak için simgeye sağ tıkla, "Çıkış" de.
+- İstersen Ayarlar > "Windows açılınca başlat" ile bilgisayar açılınca kendiliğinden başlar.
+
+
+ANTİVİRÜS UYARISI
+
+Antivirüs programın KGate'i ya da içindeki WinDivert sürücüsünü şüpheli bulabilir. Bunun
+sebebi, motorun bir ağ sürücüsü kullanarak internet trafiğine müdahale etmesidir; engel aşma
+böyle çalışır. Dosyayı güvendiğin birinden aldıysan izin verebilirsin.
+
+
+NASIL KALDIRILIR
+
+1. Saatin yanındaki KGate simgesine sağ tıkla, "Çıkış" de.
+2. Ayarlarda "Windows açılınca başlat" açıksa önce onu kapat.
+3. KGate.exe dosyasını sil.
+4. Ayarlar C:\ProgramData\KGate klasöründedir; tamamen temizlemek için o klasörü de silebilirsin.
+
+
+GEREKSİNİM
+
+Yalnız 64 bit Windows 10 ve Windows 11.
+
+
+EMEĞİ GEÇENLER VE LİSANSLAR
+
+Engel aşma motoru KGate'in yazarına ait değildir, değiştirilmeden içine konmuştur.
+- GoodbyeDPI – ValdikSS – Apache-2.0 (github.com/ValdikSS/GoodbyeDPI)
+- WinDivert – basil00 – LGPLv3 (github.com/basil00/WinDivert)
+Kullanılan diğer açık kaynak parçaların listesi ve bütün lisans metinleri programın içinde:
+Ayarlar > Teknik ayrıntılar > Hakkında ve lisanslar.

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>KGate</title>
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="s-guc" viewBox="0 0 24 24"><path d="M12 3v8" /><path d="M6.6 6.6a7.5 7.5 0 1 0 10.8 0" /></symbol>
+  <symbol id="s-gunes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></symbol>
+  <symbol id="s-ay" viewBox="0 0 24 24"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z" /></symbol>
+  <symbol id="s-cark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1" /><path d="M19.3 14.5a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5v.2a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1h-.2a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5v-.2a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1h.2a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z" /></symbol>
+  <symbol id="s-geri" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" /></symbol>
+  <symbol id="s-ok" viewBox="0 0 24 24"><path d="M8 10l4 4 4-4" /></symbol>
+  <symbol id="s-sag" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6" /></symbol>
+  <symbol id="s-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></symbol>
+  <symbol id="s-arti" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13" /></symbol>
+  <symbol id="s-uyg" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" /></symbol>
+  <symbol id="s-dns" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" /><path d="M3.8 12h16.4M12 3.8c2.3 2.3 3.4 5 3.4 8.2s-1.1 5.9-3.4 8.2c-2.3-2.3-3.4-5-3.4-8.2S9.7 6.1 12 3.8Z" /></symbol>
+  <symbol id="s-dosya" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20V3.5Z" /><path d="M14 3.5V8h4" /></symbol>
+</svg>
+
+<header class="ust">
+  <div class="ust-sol" id="ust-ana">
+    <span class="logo" aria-hidden="true"><svg><use href="#s-guc" /></svg></span>
+    <div>
+      <h1>KGate</h1>
+      <p>Engellenen sitelere ve uygulamalara erişim</p>
+    </div>
+  </div>
+  <div class="ust-sol" id="ust-alt" hidden>
+    <button class="ikon-dugme" id="geri" aria-label="Geri" title="Geri (Esc)"><svg><use href="#s-geri" /></svg></button>
+    <h1 id="ust-baslik">Ayarlar</h1>
+  </div>
+  <div class="ust-sag">
+    <button class="ikon-dugme" id="tema" aria-label="Açık temaya geç" title="Açık temaya geç">
+      <svg class="tema-gunes"><use href="#s-gunes" /></svg><svg class="tema-ay"><use href="#s-ay" /></svg>
+    </button>
+    <button class="ikon-dugme" id="ayarlar-ac" aria-label="Ayarlar" title="Ayarlar"><svg><use href="#s-cark" /></svg></button>
+  </div>
+</header>
+
+<div class="sahne">
+  <!-- ANA EKRAN -->
+  <main class="gorunum ana" id="ana">
+    <section class="guc-alani" aria-label="Durum">
+      <button class="guc" id="guc" aria-describedby="durum-alt" title="Aç / kapat (Ctrl + Enter)">
+        <span class="halka" aria-hidden="true"></span><span class="halka iki" aria-hidden="true"></span>
+        <svg aria-hidden="true"><use href="#s-guc" /></svg>
+        <span class="gorunmez" id="guc-ad">Aç</span>
+      </button>
+      <div class="durum-yazi" id="durum-yazi" role="status" aria-live="polite">Kapalı</div>
+      <div class="durum-alt" id="durum-alt">Açmak için düğmeye bas</div>
+      <div class="not" id="not" role="status" hidden></div>
+      <div class="uyari" id="baska" hidden>
+        <p>Motor zaten başka bir yerden çalışıyor. Buradan yönetmek için önce onu durdur.</p>
+        <button class="dugme birincil kucuk" id="baska-durdur">Durdur</button>
+      </div>
+      <div class="hata" id="hata" role="alert" hidden>
+        <div class="hata-ust">
+          <p id="hata-yazi"></p>
+          <button class="ikon-dugme kucuk" id="hata-kapat" aria-label="Hata mesajını kapat"><svg><use href="#s-x" /></svg></button>
+        </div>
+        <pre id="hata-cikti" hidden></pre>
+      </div>
+    </section>
+
+    <section class="alan" id="alan" aria-label="Uygulamalar ve DNS">
+      <div class="kutu" id="k-uyg" data-k="uyg">
+        <div class="kutu-ic"></div>
+        <button class="yuz" aria-expanded="false" aria-controls="i-uyg"><span class="gorunmez">Uygulamalar</span></button>
+        <div class="p ikon" aria-hidden="true"><svg><use href="#s-uyg" /></svg></div>
+        <div class="p baslik" aria-hidden="true">Uygulamalar</div>
+        <div class="p ozet" id="o-uyg" aria-hidden="true"></div>
+        <div class="p ipucu" aria-hidden="true">Açık olanlarda engeller aşılır</div>
+        <div class="p ok" aria-hidden="true"><svg><use href="#s-sag" /></svg></div>
+        <div class="icerik" id="i-uyg" inert>
+          <button class="dugme birincil kucuk ekle-ac" id="ekle-ac"><svg><use href="#s-arti" /></svg>Ekle</button>
+          <button class="ikon-dugme kucuk kapat" aria-label="Uygulamalar kutusunu kapat" title="Kapat (Esc)"><svg><use href="#s-x" /></svg></button>
+          <div class="icerik-govde">
+            <ul class="liste kaydir" id="uyg-liste"></ul>
+            <div class="kapsam" id="kapsam"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kutu" id="k-dns" data-k="dns">
+        <div class="kutu-ic"></div>
+        <button class="yuz" aria-expanded="false" aria-controls="i-dns"><span class="gorunmez">DNS</span></button>
+        <div class="p ikon" aria-hidden="true"><svg><use href="#s-dns" /></svg></div>
+        <div class="p baslik" aria-hidden="true">DNS</div>
+        <div class="p ozet" id="o-dns" aria-hidden="true"></div>
+        <div class="p ipucu" aria-hidden="true">Site adreslerini kim bulsun</div>
+        <div class="p ok" aria-hidden="true"><svg><use href="#s-sag" /></svg></div>
+        <div class="icerik" id="i-dns" inert>
+          <button class="ikon-dugme kucuk kapat" aria-label="DNS kutusunu kapat" title="Kapat (Esc)"><svg><use href="#s-x" /></svg></button>
+          <div class="icerik-govde">
+            <div class="secenekler kaydir" id="dns-liste" role="radiogroup" aria-label="DNS"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- AYARLAR -->
+  <section class="gorunum ayarlar kaydir" id="ayarlar" aria-label="Ayarlar" hidden inert>
+    <div class="ayar-izgara">
+      <div class="sutun">
+        <section class="grup">
+          <h2>Engel aşma ayarı</h2>
+          <div class="profiller" id="profiller" role="radiogroup" aria-label="Engel aşma ayarı"></div>
+          <div class="grup-alt">
+            <span class="soluk">Çalışmıyorsa sıradakini dene.</span>
+            <button class="dugme ikincil kucuk" id="calisana-don">Çalışan ayara dön</button>
+          </div>
+        </section>
+        <section class="grup">
+          <h2>Başlangıç</h2>
+          <label class="anahtar-satir"><span>Windows açılınca başlat<small>Tepside başlar, engel aşmayı kendiliğinden açar</small></span>
+            <input type="checkbox" role="switch" class="anahtar" id="otomatik"></label>
+        </section>
+        <section class="grup">
+          <h2>Görünüm</h2>
+          <label class="anahtar-satir"><span>Animasyonlar<small>Kapalıyken her şey anında değişir</small></span>
+            <input type="checkbox" role="switch" class="anahtar" id="animasyon"></label>
+        </section>
+      </div>
+      <div class="sutun">
+        <section class="grup">
+          <h2>Kendi eklediklerin</h2>
+          <div id="ozel-liste" class="ozel-liste"></div>
+        </section>
+        <section class="grup teknik" id="teknik">
+          <button class="acilir" id="teknik-ac" aria-expanded="false" aria-controls="teknik-govde">
+            <span>Teknik ayrıntılar<small>Komut satırı, notlar, lisanslar</small></span>
+            <svg><use href="#s-ok" /></svg>
+          </button>
+          <div class="teknik-govde" id="teknik-govde" hidden>
+            <h3>Komut satırı</h3>
+            <pre class="kod" id="komut"></pre>
+            <button class="dugme ikincil kucuk" id="kopyala">Kopyala</button>
+            <h3>Çalışan komut (Windows'tan okundu)</h3>
+            <div class="calisan" id="calisan-durum"></div>
+            <pre class="kod" id="calisan-satir" hidden></pre>
+            <h3>Bilinmesi gerekenler</h3>
+            <ul class="maddeler">
+              <li>DNS seçimi listeye bakmaz, bütün programları etkiler.</li>
+              <li>Discord sesli sohbeti ve Roblox oyun içi bağlantısı bu listeye girmez.</li>
+              <li>Discord ve Roblox adres listeleri eksik olabilir.</li>
+              <li>Program bazında süzme yoktur; tarayıcı açıkken tüm sitelere uygulanır.</li>
+              <li>Değişiklikten sonra açık tarayıcıyı kapatıp yeniden açman gerekebilir.</li>
+            </ul>
+            <button class="dugme ikincil kucuk" id="hakkinda-ac">Hakkında ve lisanslar<svg><use href="#s-sag" /></svg></button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- HAKKINDA -->
+  <section class="gorunum hakkinda" id="hakkinda" aria-label="Hakkında ve lisanslar" hidden inert>
+    <div class="hakkinda-sol kaydir">
+      <p>KGate, aşağıdaki açık kaynak projeleri kullanan bir arayüzdür. Engel aşma motoru KGate'in yazarına ait değildir; değiştirilmeden gömülüdür.</p>
+      <ul class="maddeler">
+        <li><b>GoodbyeDPI</b> v0.2.3rc3 — ValdikSS — Apache License 2.0 — github.com/ValdikSS/GoodbyeDPI</li>
+        <li><b>WinDivert</b> — basil00 — GNU LGPL v3 — kaynak kodu: github.com/basil00/WinDivert</li>
+        <li>GoodbyeDPI içindekiler: uthash (Troy D. Hanson, BSD), getline (The NetBSD Foundation, BSD)</li>
+        <li>Arayüz: pywebview (Roman Sirokov, BSD 3-Clause), Microsoft WebView2 SDK (Microsoft, BSD 3-Clause), Python.NET ve clr-loader (MIT), Bottle (MIT), proxy_tools (MIT), typing_extensions (PSF), pystray (Moses Palmér, LGPL v3), Pillow (MIT-CMU), Python (PSF)</li>
+        <li>Pencere, Windows'un kendi Microsoft Edge WebView2 bileşeniyle çizilir.</li>
+        <li>Türkiye için ayar önerileri goodbyedpi-0.2.3rc3-turkey paketindeki betiklerden alınmıştır.</li>
+      </ul>
+    </div>
+    <div class="hakkinda-sag">
+      <div class="lisans-sec" id="lisans-sec" role="tablist" aria-label="Lisans metinleri"></div>
+      <pre class="kod lisans kaydir" id="lisans-metin" tabindex="0"></pre>
+    </div>
+  </section>
+</div>
+
+<!-- UYGULAMA EKLE -->
+<div class="perde" id="ekle" hidden>
+  <div class="sayfa" role="dialog" aria-modal="true" aria-labelledby="ekle-baslik">
+    <div class="sayfa-ust">
+      <h2 id="ekle-baslik">Uygulama ekle</h2>
+      <button class="ikon-dugme kucuk" id="ekle-kapat" aria-label="Kapat" title="Kapat (Esc)"><svg><use href="#s-x" /></svg></button>
+    </div>
+    <div class="sayfa-govde">
+      <section>
+        <h3>Hazır listeden</h3>
+        <div class="hazir" id="hazir"></div>
+      </section>
+      <form id="ozel-form" autocomplete="off">
+        <h3>Kendin ekle</h3>
+        <input type="text" id="ozel-ad" class="girdi" placeholder="Uygulamanın adı" maxlength="60" aria-label="Uygulamanın adı">
+        <label class="kutucuk"><input type="checkbox" id="ozel-tarayici"> Bu bir tarayıcı (tüm sitelere uygulanır)</label>
+        <textarea id="ozel-alanlar" class="girdi" rows="3" placeholder="Adresleri, her satıra bir tane (ör. ornek.com)" aria-label="Adresler"></textarea>
+        <div class="exe-sec">
+          <button type="button" class="dugme ikincil kucuk" id="exe-sec"><svg><use href="#s-dosya" /></svg>Programı seç (simge için)</button>
+          <span class="exe-ad soluk" id="exe-ad"></span>
+        </div>
+        <div class="form-alt">
+          <span class="uyari-yazi" id="ozel-uyari" role="alert"></span>
+          <button type="submit" class="dugme birincil">Ekle</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="uygulama.js"></script>
+</body>
+</html>

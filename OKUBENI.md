@@ -2,44 +2,64 @@
 
 GoodbyeDPI motorunu (v0.2.3rc3, ValdikSS) tek pencereden açıp kapatan, tepside duran Windows uygulaması. Motor exe'nin içine gömülüdür ve değiştirilmez; yalnız doğru bayraklarla çalıştırılır. Ad iki sabitten gelir: `cekirdek.py` içindeki `AD` (ASCII kimlik: exe, ProgramData klasörü, görev ve olay adı) ve `BASLIK` (ekranda görünen ad). `derle.bat` adı oradan okur.
 
+Arayüz HTML/CSS/JS ile çizilir ve Windows'un kendi **Edge WebView2** bileşeninde, **pywebview** üzerinden açılır (Windows 10/11'de hazır gelir; yoksa uygulama Türkçe bir mesajla söyler). Ağ, CDN, npm, derleme adımı yok: üç dosya exe'ye gömülür, açılışta tek sayfaya birleştirilir. Tepsi simgesi **pystray**.
+
 ## Dosyalar
 | Dosya | Ne yapar |
 |---|---|
-| `cekirdek.py` | Arayüzsüz mantık. `komut_uret()` komutu üreten tek fonksiyon; hem ekrandaki komut satırı hem çalıştırılan komut buradan çıkar. Ayarlar, uygulama bulma, alan adı listesi, motoru çıkarma (`motor_hazirla`), başlat/durdur, çalışan komutu Windows'tan okuma, "Windows açılınca başlat" görevi. |
-| `arayuz.py` | customtkinter pencere + pystray tepsi simgesi. Yönetici izni, tek kopya, açık/koyu tema, kareler, animasyonlar (tek `tween` yardımcısı), Hakkında ve lisanslar. |
-| `katalog.json` | Hazır uygulamalar (alan adları + kaynak adresi), DNS ön ayarları (açıklama, doğrulama notu, kaynak), 4 profil. Exe'nin yanına konan `katalog.json` gömülü olanın önüne geçer. |
-| `motor\` | `goodbyedpi.exe`, `WinDivert.dll`, `WinDivert64.sys` (GoodbyeDPI 0.2.3rc3 x86_64, değiştirilmeden) ve `licenses\` (GoodbyeDPI, WinDivert, uthash, getline + arayüz kütüphaneleri CustomTkinter, pystray, Pillow). |
-| `test_cekirdek.py` | `python test_cekirdek.py`. Varsayılan komut = bugünkü çalışan komut; liste kipi; reddetme; her profil × DNS; motor çıkarma (geçici klasörde, kilit taklidiyle); komut satırı karşılaştırma. |
-| `derle.bat` | `C:\gdpi-build` içinde derler (exe'ye kişisel yol girmesin diye); `dist\KGate.exe` ve `dagitim\KGate.zip` (exe + OKU.txt) üretir. Git Bash'ten: `cmd //c "C:\\Users\\<kısa ad>\\Documents\\GoodbyeDPI-Arayuz\\derle.bat"` (8.3 kısa yol; Türkçe harfli çalışma klasöründen `cmd //c derle.bat` dosyayı bulamıyor). |
-| `OKU.txt` | Paylaşım paketine giren kısa kullanım ve lisans notu. |
+| `cekirdek.py` | Arayüzsüz mantık. `komut_uret()` komutu üreten tek fonksiyon; hem ekrandaki komut satırı hem çalıştırılan komut buradan çıkar. Ayarlar, uygulama bulma, alan adı listesi, motoru çıkarma (`motor_hazirla`), başlat/durdur, çalışan komutu Windows'tan okuma, "Windows açılınca başlat" görevi, uygulama simgeleri (`simge_exe`, `simge_cikar`, `simge_veri`). |
+| `arayuz.py` | Python tarafı: yönetici izni, tek kopya, pencere (pywebview), tepsi (pystray), JS'in çağırdığı `Api` sınıfı, durum kilidi, bekçi (1 sn), JS'e durum gönderen itici iş parçacığı, başlık çubuğu rengi. |
+| `ui/index.html` | Ekranın iskeleti: üst şerit (tema ve ayarlar düğmesi), güç düğmesi, iki kutu, ayarlar ve hakkında görünümleri, "Uygulama ekle" penceresi. |
+| `ui/stil.css` | Renkler (açık/koyu), yerleşim, güç düğmesi, anahtarlar. Animasyon kapalıysa ya da Windows'ta "animasyonları azalt" açıksa her şey anında değişir. |
+| `ui/uygulama.js` | Durumu ekrana yazar, düğmeleri Python'a bağlar, kutu büyüme animasyonu, görünüm geçişleri, nabız. |
+| `katalog.json` | Hazır uygulamalar (alan adları, `bul` = kurulu mu, `simge` = simgesi alınacak exe desenleri), DNS ön ayarları, 4 profil. Exe'nin yanına konan `katalog.json` gömülü olanın önüne geçer. |
+| `motor\` | `goodbyedpi.exe`, `WinDivert.dll`, `WinDivert64.sys` (değiştirilmeden) ve `licenses\` (motor + arayüz kütüphanelerinin lisans metinleri; uygulamada Hakkında ekranında gösterilir). |
+| `test_cekirdek.py` | `.venv\Scripts\python test_cekirdek.py`. Varsayılan komut, liste kipi, reddetme, her profil × DNS, motor çıkarma, komut satırı karşılaştırma, simge yolu (geçici klasörde), simge çıkarma ve önbellek. |
+| `derle.bat` | `C:\gdpi-build` içinde derler (exe'ye kişisel yol girmesin diye). Çıktı: `dist\KGate.exe`, Masaüstünde `KGate\` (yalnız `KGate.exe` + `Oku beni.txt`) ve `KGate.zip`. Git Bash'ten: `cd /c/ && cmd //c "C:\\Users\\<kısa ad>\\Documents\\GoodbyeDPI-Arayuz\\derle.bat"`. |
+| `Oku beni.txt` | Paylaşım paketine giren, teknik olmayan kullanım notu. |
 
-Çalışma verisi `C:\ProgramData\KGate\`: `ayarlar.json`, `blacklist.txt`, `simge.ico`, `motor\` (açılışta ve her başlatmada gömülü kopyayla SHA-256 karşılaştırılıp eksik/farklıysa yazılır), `calisan.txt` (motor çalışırken Windows'tan okunan gerçek komut, PID ve zaman; durdurunca silinir). Yol bilerek ASCII.
+Çalışma verisi `C:\ProgramData\KGate\`: `ayarlar.json`, `blacklist.txt`, `motor\`, `calisan.txt` (motor çalışırken Windows'tan okunan gerçek komut), `simgeler\` (uygulama simgesi önbelleği, PNG), `webview\` (WebView2 verisi). Yol bilerek ASCII.
+
+**Geliştirme:** `.venv\Scripts\python arayuz.py --yonetici-yok` yönetici izni istemez, ayrı tek-kopya olayı (`-dev`) ve ayrı veri klasörü `C:\ProgramData\KGate-dev\` kullanır; gerçek kurulumun ayarlarına ve çalışan motoruna dokunmaz.
 
 ## Ayar → komut
 `goodbyedpi.exe <profil bayrakları> <DNS bayrakları> [--blacklist C:\ProgramData\KGate\blacklist.txt]`
 
-- **Profil:** Ayar 1 `-5 --set-ttl 5` (çalışan), Ayar 2 `--set-ttl 3`, Ayar 3 `-5`, Ayar 4 `-9`. 2-4 alternatif scriptlerden, denenmedi.
+- **Profil:** Ayar 1 `-5 --set-ttl 5` (çalışan), Ayar 2 `--set-ttl 3`, Ayar 3 `-5`, Ayar 4 `-9`. 2-4 alternatif betiklerden, denenmedi.
 - **DNS:** `--dns-addr/--dns-port` (+ varsa `--dnsv6-addr/--dnsv6-port`). "Yönlendirme yok" hiç bayrak vermez. Windows ağ ayarına dokunulmaz; durdurunca `ipconfig /flushdns`.
-- **Uygulamalar:** Açık olanlardan biri tarayıcıysa `--blacklist` yok = tüm sitelere uygulanır. Yalnız alan adlı uygulamalar açıksa alan adlarının birleşimi `blacklist.txt`'ye yazılır (alt alan adları da eşleşir). Hiçbiri açık değilse başlatmaz.
+- **Uygulamalar:** Açık olanlardan biri tarayıcıysa `--blacklist` yok = tüm sitelere uygulanır. Yalnız alan adlı uygulamalar açıksa alan adlarının birleşimi `blacklist.txt`'ye yazılır. Hiçbiri açık değilse başlatmaz.
 - Varsayılan (Chrome açık, Ayar 1, Yandex) = `-5 --set-ttl 5 --dns-addr 77.88.8.8 --dns-port 1253 --dnsv6-addr 2a02:6b8::feed:0ff --dnsv6-port 1253`.
 
-Çalışırken uygulama/DNS/profil değişirse motor durdurulup yeni komutla yeniden başlatılır ve "Değişiklik uygulandı. Açık tarayıcı ve uygulamaları kapatıp yeniden aç." notu çıkar (tarayıcı açıkken değişikliğin ancak tarayıcı yeniden açılınca etki ettiği gözlendi; sebebi doğrulanmadı).
+Çalışırken uygulama/DNS/profil değişirse motor durdurulup yeni komutla yeniden başlatılır ve "Değişiklik uygulandı. Açık tarayıcı ve uygulamaları kapatıp yeniden aç." notu çıkar.
+
+## Simgeler
+Uygulama listesindeki simgeler exe'ye gömülü değildir. Açılışta kullanıcının kendi kurulumundan çıkarılır: katalogdaki `simge` desenleri (`%LOCALAPPDATA%\Discord\app-*\Discord.exe` gibi; birden çok sürüm klasörü varsa en yenisi) ya da kendi eklenen girişte "Programı seç (simge için)" ile seçilen exe (`ayarlar.json` girişinde `exe` alanı, isteğe bağlı; eski ayar dosyaları değişmeden çalışır). `PrivateExtractIconsW` ile 64 px alınır, PNG olarak `simgeler\` klasörüne yazılır (ad = yol + boyut + değişme zamanının özeti; program güncellenince yenisi alınır). Simge bulunamazsa baş harf rozeti çıkar.
+
+## Nasıl çalışır (iş parçacıkları)
+- **Ana iş parçacığı** pywebview'un (WinForms + WebView2). Tepsi `run_detached` ile kendi iş parçacığında.
+- **JS → Python:** `window.pywebview.api.*` her çağrısı ayrı iş parçacığında gelir; hepsi `Uygulama.kilit` (RLock) altında durumu değiştirir ve yeni durumu döner.
+- **Python → JS:** bekçi, tepsi ve zamanlayıcılar yalnız `it()` ile bayrak kaldırır; tek "itici" iş parçacığı en son durumu `evaluate_js("kg.durum(...)")` ile gönderir. Her durumda artan `sira` vardır; JS eskisini yok sayar. JS'te yoklama yok.
+- **Bekçi:** saniyede bir ikinci kopyanın "öne gel" sinyaline ve motorun kendiliğinden kapanmasına bakar; pencere gizliyken de çalışır.
+- **Kapatma:** pencerenin × düğmesi tepsiye indirir. "Çıkış" önce `kapandi` bayrağını `pencere_kilidi` altında kaldırır, sonra pencereyi yok eder; bundan sonra pencereye çağrı yapılmaz.
+
+## Animasyon
+Kutular alanın tamamını kaplayan katmanlardır; görünen dikdörtgeni `clip-path: inset(... round r)` çizer, içindeki simge/başlık/özet yalnız `transform` ve `opacity` ile taşınır. Genişlik/yükseklik canlandırılmaz. İki kutu aynı Web Animations grubunda, aynı süre (360 ms) ve eğriyle hareket eder; içerik şekil oturduktan sonra (%80'de) solarak gelir. Yarıda tıklanırsa o anki değerden geri döner. Güç düğmesi açıkken 9 sn'de bir tek nabız dalgası oynar; arada animasyon çalışmaz. Pencere gizliyken ya da küçültülmüşken CSS animasyonları durur, nabız hiç başlamaz.
 
 ## Sınırlar
 - Motor **programa göre süzemez**; liste yalnız alan adı listesidir. Tarayıcı açıkken her şeye uygulanır.
 - DNS seçimi listeye bakmaz, bütün programları etkiler.
 - Discord sesi ve Roblox oyun trafiği UDP; alan adı listesi bunlara dokunmaz.
-- Discord listesi topluluk kaynaklı, Roblox listesi eski bir resmî makaleden; eksik olabilir.
-- IPv6 DNS adresleri geliştirme bilgisayarında denenemedi (IPv6 bağlantısı yok).
-- `-5` zaten `--auto-ttl` içerir; üstüne `--set-ttl 5` 0.2.2'de bilinen bir hataydı, rc3'te düzeldi mi bilinmiyor. Çalıştığı için dokunulmadı.
+- IPv6 DNS adresleri geliştirme bilgisayarında denenemedi.
 - Yalnız 64 bit Windows. Antivirüs exe'yi ya da WinDivert'i işaretleyebilir.
+- Tema düğmesi açık/koyu arasında geçer. Varsayılan "sistemi izle"dir, ama bir kez basınca seçim kaydedilir ve sisteme geri dönen bir düğme yoktur (`ayarlar.json` içinde `gorunum: "sistem"`).
 
 ## Lisanslar
-GoodbyeDPI (ValdikSS) Apache-2.0, WinDivert (basil00) LGPLv3, uthash ve getline BSD, pystray LGPLv3, CustomTkinter MIT, Pillow MIT-CMU. Metinler `motor\licenses\` içinde ve uygulamada Gelişmiş > Hakkında ve lisanslar. Motor bu projenin eseri değildir.
+GoodbyeDPI (ValdikSS) Apache-2.0, WinDivert (basil00) LGPLv3, uthash ve getline BSD; arayüz: pywebview BSD-3, Microsoft WebView2 SDK (BSD-3 biçimli), Python.NET ve clr-loader MIT, Bottle MIT, proxy_tools MIT, typing_extensions PSF, pystray LGPLv3, Pillow MIT-CMU. Metinler `motor\licenses\` içinde ve uygulamada Ayarlar > Teknik ayrıntılar > Hakkında ve lisanslar. Motor bu projenin eseri değildir.
 
 ## Hata nerede çıkabilir
-1. **Durum geçişi:** Tıklama → "Başlatılıyor…" → 1 sn sonra süreç yaşıyorsa "Açık". Motor geç çökerse 1 sn'lik `dongu` kontrolü yakalar, çıktıyı gösterir. `baslatma_no` eski zamanlayıcıların yeni başlatmayı bozmasını önler.
-2. **Motor çıkarma:** Eski bir motor süreci dosyayı tutarken gömülü sürüm farklıysa başlatma "kullanımda" hatasıyla durur (bilerek).
-3. **Pencere boyu:** `pencere_uydur` içerik boyunu ölçer; CTk'nin iç `_scrollbar` alanına ve konum ölçeğine dayanır. %100 dışı ekran ölçeğinde denenmedi.
-4. **Tepsi iş parçacığı:** menü olayları kuyrukla Tk'ye geçer; `checked`/yazı lambda'ları tepsi iş parçacığından ayarı okur.
-5. **Otomatik başlatma:** `schtasks /Create /XML`; kullanıcı `USERDOMAIN\USERNAME`. Gerçekte kurulup denenmedi.
+1. **İtici ve pencere kapanışı (`arayuz.py` `itici`/`cikis`):** `evaluate_js` sayfa yüklenene kadar bekler. Sayfa hiç yüklenmezse itici `pencere_kilidi`'ni tutar; `cikis` 3 sn bekleyip yine de pencereyi kapatır. `--tray` ile gizli başlangıç denenmedi.
+2. **Durum geçişi:** Tıklama → "Başlatılıyor…" → 1 sn sonra süreç yaşıyorsa "Açık" (`threading.Timer`). `baslatma_no` eski zamanlayıcıların yeni başlatmayı bozmasını önler. Gerçek (yönetici izinli) başlatma bu sürümde henüz denenmedi.
+3. **Kutu animasyonu (`ui/uygulama.js` `yerlestir`):** konumlar alan ölçüsünden (`ResizeObserver`) hesaplanır; içerik yalnız açıkken görünür ve odaklanabilir (`inert` + `visibility`).
+4. **Simge çıkarma (`cekirdek.simge_cikar`):** ctypes ile GDI; alfa kanalı olmayan eski simgeler kare çıkar. `simge` deseni ilk eşleşende durur.
+5. **Başlık çubuğu rengi:** `DwmSetWindowAttribute` (20, 35, 36); Windows 10'da renk kısmı yok sayılır. pywebview sistem teması değişince kendi rengini koyar; JS ardından yeniden gönderir.
+6. **Otomatik başlatma:** `schtasks /Create /XML`; kullanıcı `USERDOMAIN\USERNAME`. Gerçekte kurulup denenmedi.

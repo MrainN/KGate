@@ -5,6 +5,7 @@
       "ad": "Discord",
       "tur": "alan",
       "bul": ["%LOCALAPPDATA%\\Discord"],
+      "simge": ["%LOCALAPPDATA%\\Discord\\app-*\\Discord.exe"],
       "alanlar": ["discord.com", "discord.gg", "discord.media", "discordapp.com", "discordapp.net", "discordsays.com",
                   "discordactivities.com", "discord-activities.com", "discordpartygames.com", "discordstatus.com",
                   "dis.gd", "discord.dev", "discord.new", "discord.gift", "daveprotocol.com"],
@@ -16,6 +17,7 @@
       "ad": "Roblox",
       "tur": "alan",
       "bul": ["%LOCALAPPDATA%\\Roblox\\Versions"],
+      "simge": ["%LOCALAPPDATA%\\Roblox\\Versions\\*\\RobloxPlayerBeta.exe"],
       "alanlar": ["roblox.com", "rbxcdn.com", "arkoselabs.com"],
       "kaynak": "https://en.help.roblox.com/hc/en-us/articles/115005744663",
       "not": "Resmî ama eski makale; makaledeki alt alan adları yerine üst alan adları kullanıldı."
@@ -27,6 +29,9 @@
       "bul": ["%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
               "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe",
               "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"],
+      "simge": ["%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+                "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe",
+                "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"],
       "kaynak": "https://github.com/ValdikSS/GoodbyeDPI",
       "not": "Tarayıcı her siteye gider; açıkken liste kullanılmaz, tüm sitelere uygulanır."
     },
@@ -37,6 +42,8 @@
       "varsayilan_acik": false,
       "bul": ["%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe",
               "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe"],
+      "simge": ["%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe",
+                "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe"],
       "kaynak": "https://github.com/ValdikSS/GoodbyeDPI",
       "not": "Tarayıcı her siteye gider; açıkken liste kullanılmaz, tüm sitelere uygulanır."
     }
