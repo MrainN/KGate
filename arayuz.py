@@ -612,15 +612,15 @@ def main():
               "bu bilgisayarda bulunamadı.\n\nMicrosoft'un sitesinden “WebView2 Runtime” indirip kur, "
               f"sonra {c.BASLIK}'i yeniden aç.")
         return
-    try:
-        # Veri klasörü (ayarlar, motor, simgeler, webview) her yükseltilmiş açılışta korunur:
-        # yönetici/SYSTEM tam, Users yalnız okuma. Ayar ve motor dosyaları bundan sonra okunur.
-        c.veri_hazirla()
-    except c.MotorHatasi as e:
-        mesaj(str(e))
-        return
     olay = tek_kopya()
     if olay is None:
+        return
+    try:
+        # Veri klasörü (ayarlar, motor, simgeler, webview) her yükseltilmiş açılışta korunur ve temizlenir:
+        # yönetici/SYSTEM tam, Users yalnız okuma. Tek kopya denetiminden sonra: çalışan kopyanın dosyaları silinmesin.
+        c.veri_hazirla()
+    except (c.MotorHatasi, OSError) as e:
+        mesaj(str(e))
         return
     try:
         Uygulama(olay, tepside="--tray" in sys.argv).calistir()

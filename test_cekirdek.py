@@ -1,5 +1,6 @@
 """Çekirdek testleri: python test_cekirdek.py"""
 import os
+import shutil
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -211,16 +212,95 @@ assert c.komut_uret(tam, K) == TEMEL
 assert c.alan_temizle("--blacklist C:\\x.txt\nornek.com\n-kotu.com\nkotu_.com\na.b") == ["ornek.com", "a.b"]
 assert c.alan_temizle('a"b.com\nüç.com\n1.2.3.4:53\nx.com') == ["x.com"]  # tırnak, Türkçe harf, port reddedilir
 
-# 17. Motor klasörü temizliği: beklenmeyen dosya ve klasör silinir, motor dosyaları kalır.
+# 17. Veri ağacı temizliği: bağlantılar (her derinlikte) ve izin listesi dışındakiler silinir,
+# bağlantı hedefine dokunulmaz (dosya yerinde, izni değişmedi); izinli dosyalar kalır.
+def yaz(yol, veri=b"x"):
+    os.makedirs(os.path.dirname(yol), exist_ok=True)
+    with open(yol, "wb") as f:
+        f.write(veri)
+
+
+def junction(bag, hedef):
+    return subprocess.run(["cmd", "/c", "mklink", "/J", bag, hedef], capture_output=True).returncode == 0
+
+
+def agac(kok, hedef):
+    for ad in ("ayarlar.json", "blacklist.txt", "calisan.txt", "KGate.exe", "gorev.xml", "ayarlar.json.yeni", "x.dll"):
+        yaz(os.path.join(kok, ad))
+    for ad in c.MOTOR_DOSYALARI + ("version.dll", "goodbyedpi.exe.yeni"):
+        yaz(os.path.join(kok, "motor", ad))
+    yaz(os.path.join(kok, "motor", "alt", "derin", "z.dll"))
+    yaz(os.path.join(kok, "simgeler", "a.png"))
+    yaz(os.path.join(kok, "simgeler", "b.txt"))
+    yaz(os.path.join(kok, "webview", "EBWebView", "Default", "f"))
+    yaz(os.path.join(kok, "yabanci", "daha", "derin", "y.txt"))
+    bagli = [junction(os.path.join(kok, "j"), hedef),
+             junction(os.path.join(kok, "motor", "j"), hedef),
+             junction(os.path.join(kok, "simgeler", "j.png"), hedef),  # izinli adlı ama bağlantı
+             junction(os.path.join(kok, "webview", "EBWebView", "j"), hedef),
+             junction(os.path.join(kok, "yabanci", "daha", "j"), hedef)]
+    return all(bagli)
+
+
 with tempfile.TemporaryDirectory() as d:
-    for ad in c.MOTOR_DOSYALARI:
-        open(os.path.join(d, ad), "wb").close()
-    open(os.path.join(d, "version.dll"), "wb").close()  # exe'nin yanına konan DLL
-    os.makedirs(os.path.join(d, "altklasor"))
-    open(os.path.join(d, "altklasor", "x.txt"), "wb").close()
-    silinen = c.motor_temizle(d)
-    assert sorted(silinen) == ["altklasor", "version.dll"], silinen
-    assert sorted(os.listdir(d)) == sorted(c.MOTOR_DOSYALARI)
+    hedef, kok = os.path.join(d, "hedef"), os.path.join(d, "veri")
+    yaz(os.path.join(hedef, "h.txt"), b"dokunma")
+    once = (c._sddl(hedef), c._sddl(os.path.join(hedef, "h.txt")))
+    assert once[0] and once[1]
+
+    # Kök korumalı bulundu (guvenilir): webview ve exe kopyası kalır, içine bakılmaz.
+    assert agac(kok, hedef)
+    silinen = c.agac_temizle(kok, guvenilir=True)
+    assert sorted(os.listdir(kok)) == ["KGate.exe", "ayarlar.json", "blacklist.txt", "calisan.txt",
+                                       "motor", "simgeler", "webview"], os.listdir(kok)
+    assert sorted(os.listdir(os.path.join(kok, "motor"))) == sorted(c.MOTOR_DOSYALARI)
+    assert os.listdir(os.path.join(kok, "simgeler")) == ["a.png"]
+    for beklenen in ("j", "gorev.xml", "x.dll", "yabanci", os.path.join("motor", "version.dll"),
+                     os.path.join("motor", "alt"), os.path.join("motor", "j"), os.path.join("simgeler", "j.png")):
+        assert beklenen in silinen, (beklenen, silinen)
+    assert os.path.isfile(os.path.join(hedef, "h.txt"))
+    assert (c._sddl(hedef), c._sddl(os.path.join(hedef, "h.txt"))) == once
+    shutil.rmtree(kok)  # webview içindeki bağlantının hedefine de girmemeli
+    assert os.path.isfile(os.path.join(hedef, "h.txt"))
+
+    # Kök korumasız bulundu: webview ve exe kopyası da gider; hardlink'li izinli dosya silinir;
+    # kilitle() yalnız tutulan klasör/dosyalarda, hiçbir bağlantıda çağrılmaz.
+    assert agac(kok, hedef)
+    dis = os.path.join(d, "sistem-dosyasi.txt")
+    yaz(dis, b"baska dosya")
+    os.remove(os.path.join(kok, "blacklist.txt"))
+    os.link(dis, os.path.join(kok, "blacklist.txt"))
+    assert os.lstat(os.path.join(kok, "blacklist.txt")).st_nlink == 2
+    kilitlenen = []
+    silinen = c.agac_temizle(kok, guvenilir=False, kilitle=kilitlenen.append)
+    assert sorted(os.listdir(kok)) == ["ayarlar.json", "calisan.txt", "motor", "simgeler"], os.listdir(kok)
+    assert "webview" in silinen and "KGate.exe" in silinen and "blacklist.txt" in silinen
+    assert open(dis, "rb").read() == b"baska dosya" and os.lstat(dis).st_nlink == 1
+    goreli = sorted(os.path.relpath(k, kok) for k in kilitlenen)
+    assert goreli == sorted(["motor", "simgeler", "ayarlar.json", "calisan.txt", os.path.join("simgeler", "a.png")]
+                            + [os.path.join("motor", a) for a in c.MOTOR_DOSYALARI]), goreli
+    assert os.path.isfile(os.path.join(hedef, "h.txt"))
+    assert (c._sddl(hedef), c._sddl(os.path.join(hedef, "h.txt"))) == once
+
+    # Geçici klasör bizim kurduğumuz korumalı durumda değil.
+    assert not c.korumali_mi(d)
+
+# Korumalı durum tanıma: yalnız tam bizim kurduğumuz SDDL kabul edilir (icacls çıktısından alındı).
+gercek_sddl = c._sddl
+IYI = "O:BAD:PAI(A;OICI;0x1200a9;;;BU)(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)"
+try:
+    for sddl, beklenen in ((IYI, True), (IYI.replace("O:BA", "O:SY"), True),
+                           (IYI + "(A;CIID;DCLCRPCR;;;BU)", False),           # Users yeni dosya açabilir
+                           (IYI.replace("D:PAI", "D:AI"), False),             # devralma açık
+                           (IYI.replace("O:BA", "O:S-1-5-21-1-2-3-1000"), False),  # sahibi sıradan kullanıcı
+                           (IYI.replace("0x1200a9;;;BU", "FA;;;BU"), False),
+                           # bugünkü gerçek C:\ProgramData\KGate (ProgramData'dan devralınmış)
+                           ("O:BAD:AI(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIIOID;GA;;;CO)"
+                            "(A;OICIID;0x1200a9;;;BU)(A;CIID;DCLCRPCR;;;BU)", False), ("", False)):
+        c._sddl = lambda yol, s=sddl: s
+        assert c.korumali_mi("x") is beklenen, sddl
+finally:
+    c._sddl = gercek_sddl
 
 # 18. Bağlantı (junction/symlink) denetimi: normal klasör geçer, junction reddedilir.
 with tempfile.TemporaryDirectory() as d:

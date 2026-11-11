@@ -171,44 +171,136 @@ def _baglanti_denetle(yol):
             raise MotorHatasi(f"Güvenlik: {p} bir bağlantı (junction/symlink). Klasörü silip uygulamayı yeniden aç.")
 
 
-def motor_temizle(hedef=MOTOR):
-    """Motor klasöründe beklenmeyen dosya bırakmaz (exe'nin yanına konan DLL çalıştırılmasın). Silinenleri döner."""
+# Uygulamanın veri klasöründe kendisinin oluşturduğu şeyler; geri kalan her şey silinir.
+KOK_DOSYALARI = {"ayarlar.json", "ayarlar.json.bozuk", "blacklist.txt", "calisan.txt", AD + ".exe"}
+WEBVIEW = "webview"  # WebView2 verisi (arayuz.py storage_path)
+# icacls ile kurulan korumalı kökün SDDL'i: sahibi BA/SY, devralma kapalı (P), tam olarak bu üç ACE.
+KORUMALI_ACE = {"(A;OICI;FA;;;SY)", "(A;OICI;FA;;;BA)", "(A;OICI;0x1200a9;;;BU)"}
+
+
+def _tur(yol):
+    """'bag' (junction/symlink: içine asla girilmez), 'klasor' ya da 'dosya'. Bağlantı izlenmez (lstat)."""
+    nitelik = os.lstat(yol).st_file_attributes
+    return "bag" if nitelik & 0x400 else "klasor" if nitelik & 0x10 else "dosya"
+
+
+def _sil(yol, tur):
+    if tur == "klasor":
+        shutil.rmtree(yol)  # Python 3.8+ Windows'ta junction içeriğine girmez; bağlantıların yalnız kendisi silinir
+    elif tur == "bag" and os.lstat(yol).st_file_attributes & 0x10:
+        os.rmdir(yol)  # klasör bağlantısı: hedefe dokunmadan yalnız bağlantı silinir
+    else:
+        os.remove(yol)  # dosya ya da dosya bağlantısı; hardlink'te yalnız bu ad silinir
+
+
+def agac_temizle(kok, guvenilir=True, kilitle=None):
+    """Kökü kendi elimizle, bağlantıları izlemeden gezer. Bağlantıları ve izin listesinde olmayan her şeyi siler.
+    guvenilir=False (kök korumalı bulunmadı): webview verisi ve görev exe kopyası silinir, birden çok adı olan
+    (hardlink) dosyalar silinir, kalan her klasör/dosya listelenmeden ya da tutulmadan önce kilitle() ile korunur.
+    Kökün kendisini çağıran önceden kilitler. Silinenlerin göreli yollarını döner."""
     silinen = []
-    for ad in os.listdir(hedef):
-        if ad in MOTOR_DOSYALARI:
-            continue
-        yol = os.path.join(hedef, ad)
+
+    def at(yol, tur):
         try:
-            if not os.path.isdir(yol):
-                os.remove(yol)
-            elif _baglanti_mi(yol):
-                os.rmdir(yol)  # bağlantının içine girilmez, yalnız bağlantı silinir
-            else:
-                shutil.rmtree(yol)
-            silinen.append(ad)
-        except OSError:
-            pass
+            _sil(yol, tur)
+        except OSError as e:
+            raise MotorHatasi(f"Güvenlik: {yol} silinemedi ({e}). Bilgisayarı yeniden başlatıp tekrar dene.") from e
+        silinen.append(os.path.relpath(yol, kok))
+
+    def tut(yol):
+        # Hardlink: ACL dosyaya değil içeriğe aittir; başka bir dosyanın adını kilitlemek o dosyanın iznini değiştirir.
+        if guvenilir:
+            return True
+        if os.lstat(yol).st_nlink > 1:
+            return False
+        if kilitle:
+            kilitle(yol)
+        return True
+
+    for ad in os.listdir(kok):
+        yol = os.path.join(kok, ad)
+        tur = _tur(yol)
+        if tur == "klasor" and ad in ("motor", "simgeler"):
+            if kilitle and not guvenilir:
+                kilitle(yol)  # listelemeden önce: içine artık yeni şey konamasın
+            for alt in os.listdir(yol):
+                ay = os.path.join(yol, alt)
+                at_tur = _tur(ay)
+                uygun = alt in MOTOR_DOSYALARI if ad == "motor" else alt.lower().endswith(".png")
+                if not (at_tur == "dosya" and uygun and tut(ay)):
+                    at(ay, at_tur)
+        elif tur == "klasor" and ad == WEBVIEW and guvenilir:
+            continue  # açık uçlu yapı; yalnız kök zaten korumalıysa tutulur
+        elif not (tur == "dosya" and ad in KOK_DOSYALARI and (guvenilir or ad != AD + ".exe") and tut(yol)):
+            at(yol, tur)
     return silinen
+
+
+def _sddl(yol):
+    """Sahip + DACL, SDDL metni olarak ('' okunamazsa)."""
+    adv, k32 = ctypes.WinDLL("advapi32"), ctypes.WinDLL("kernel32")
+    adv.GetNamedSecurityInfoW.argtypes = [ctypes.c_wchar_p, ctypes.c_int, ctypes.c_uint32] + \
+        [ctypes.c_void_p] * 4 + [ctypes.POINTER(ctypes.c_void_p)]
+    adv.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = [
+        ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_wchar_p), ctypes.c_void_p]
+    k32.LocalFree.argtypes = [ctypes.c_void_p]
+    sd, metin = ctypes.c_void_p(), ctypes.c_wchar_p()
+    bilgi = 1 | 4  # OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION
+    if adv.GetNamedSecurityInfoW(yol, 1, bilgi, None, None, None, None, ctypes.byref(sd)) != 0:  # SE_FILE_OBJECT
+        return ""
+    try:
+        if not adv.ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, 1, bilgi, ctypes.byref(metin), None):
+            return ""
+        sonuc = metin.value
+        k32.LocalFree(metin)
+        return sonuc
+    finally:
+        k32.LocalFree(sd)
+
+
+def korumali_mi(yol):
+    """Kök tam olarak bizim kurduğumuz durumda mı: sahibi Yöneticiler/SYSTEM, devralma kapalı, yalnız üç ACE."""
+    m = re.fullmatch(r"O:(BA|SY)D:(P[A-Z]*)((?:\([^)]*\))*)", _sddl(yol))
+    return bool(m) and set(re.findall(r"\([^)]*\)", m.group(3))) == KORUMALI_ACE
+
+
+def _icacls(*argumanlar):
+    s = _calistir("icacls", *argumanlar)
+    if s.returncode != 0:
+        raise MotorHatasi("Veri klasörünün izinleri ayarlanamadı: " + s.stdout.decode("mbcs", "replace").strip())
+
+
+def _kilitle(yol):
+    """Tek öğe, özyinelemesiz: sahibi Yöneticiler, kendi ACE'leri silinir, korumalı kökten devralır.
+    /T bilerek yok: icacls /T junction'ın içine girip hedefteki dosyaların iznini değiştirir (denendi)."""
+    _icacls(yol, "/setowner", YONETICILER, "/C", "/Q")
+    _icacls(yol, "/reset", "/C", "/Q")
 
 
 def veri_hazirla(kok=None):
     """Veri klasörünü kurar ve korur: yönetici/SYSTEM tam, Users yalnız okuma; devralma kapalı.
-    Yükseltilmiş her açılışta yeniden uygulanır. Geliştirmede (yönetici yok) ACL adımları atlanır."""
+    Yükseltilmiş her açılışta yeniden uygulanır. Geliştirmede (yönetici yok) ACL adımları atlanır,
+    temizlik yine yapılır. Önce kök özyinelemesiz kilitlenir (tepeye yeni bir şey konamasın), sonra
+    ağaç bağlantılar izlenmeden elle gezilir; özyinelemeli hiçbir araç saldırganın etkileyebildiği
+    içerik üzerinde çalışmaz."""
     kok = kok or VERI
     _baglanti_denetle(kok)
-    for yol in (kok, os.path.join(kok, "motor"), os.path.join(kok, "simgeler")):
-        os.makedirs(yol, exist_ok=True)
-        _baglanti_denetle(yol)
-    if GELISTIRME or not YONETICI:
-        return []  # ACL yönetici izni ister; geliştirmede sessizce atlanır
-    # Sahibi yöneticilere al (klasörü başka bir kullanıcı önceden oluşturmuş olabilir), alt öğelerin
-    # kendi ACE'lerini temizle, sonra kökte devralmayı kapat ve yalnız bu üç hakkı bırak.
-    _calistir("icacls", kok, "/setowner", YONETICILER, "/T", "/C", "/Q")
-    _calistir("icacls", kok, "/reset", "/T", "/C", "/Q")
-    s = _calistir("icacls", kok, "/inheritance:r", "/grant:r", *KORUMALI_HAKLAR)
-    if s.returncode != 0:
-        raise MotorHatasi("Veri klasörünün izinleri ayarlanamadı: " + s.stdout.decode("mbcs", "replace").strip())
-    return motor_temizle(os.path.join(kok, "motor"))
+    os.makedirs(kok, exist_ok=True)
+    _baglanti_denetle(kok)
+    yonetici = YONETICI and not GELISTIRME
+    guvenilir = korumali_mi(kok) if yonetici else True
+    if yonetici:
+        _icacls(kok, "/setowner", YONETICILER, "/C", "/Q")
+        _icacls(kok, "/inheritance:r", "/grant:r", *KORUMALI_HAKLAR)
+    silinen = agac_temizle(kok, guvenilir, _kilitle if yonetici else None)
+    for alt in ("motor", "simgeler"):
+        os.makedirs(os.path.join(kok, alt), exist_ok=True)  # korumalı kökten devralır
+    if not guvenilir and DONMUS and kok == VERI and otomatik_durum():
+        try:
+            otomatik_komut()  # görev varsa silinen exe kopyasını çalışan exe'den yeniden al
+        except OSError:
+            pass
+    return silinen
 
 
 def motor_hazirla(kaynak=None, hedef=MOTOR):
