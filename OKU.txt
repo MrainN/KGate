@@ -1,0 +1,18 @@
+GoodbyeDPI Arayüz — nasıl kullanılır
+
+1. Bu zip dosyasına sağ tıkla, "Tümünü ayıkla" de. (Zip'in içinden çalıştırma, önce çıkar.)
+2. Çıkan klasördeki GoodbyeDPI-Arayuz.exe dosyasına çift tıkla.
+3. Windows "Bu uygulamanın değişiklik yapmasına izin verilsin mi?" diye sorar. "Evet"e bas.
+   Bu izin gerekli; GoodbyeDPI internet trafiğine ancak bu izinle dokunabilir.
+4. Açılan pencerede ortadaki büyük düğmeye bas. Yeşil olunca çalışıyor demektir.
+
+Pencereyi kapatınca uygulama saatin yanındaki simgede çalışmaya devam eder.
+Tamamen kapatmak için o simgeye sağ tıkla, "Çıkış" de.
+
+Çalışmazsa: aşağıdaki "Gelişmiş" bölümünü aç, "Engel aşma ayarı"nda sıradakini dene.
+Bozulursa "Çalışan ayara dön" düğmesine bas.
+
+Antivirüs uyarı verebilir: GoodbyeDPI ağ trafiğini değiştiren bir araç olduğu için
+bazı antivirüsler onu ya da bu uygulamayı şüpheli sayabilir.
+
+goodbyedpi-0.2.3rc3 klasörünü silme ve taşıma; uygulama onu yanında arar.
