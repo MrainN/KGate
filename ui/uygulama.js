@@ -138,6 +138,10 @@ function uygListe() {
     const u = S.uygulamalar.find(x => x.id === li.dataset.id);
     li.classList.toggle('acik', u.acik);
     li.querySelector('input').checked = u.acik;
+    // "Her yerde" açıkken diğer satırların etkisi yok: soluk ve tıklanamaz (kayıtlı durumları korunur).
+    const pasif = u.id !== 'hepsi' && S.uygulamalar.some(x => x.id === 'hepsi' && x.acik);
+    li.classList.toggle('pasif', pasif);
+    li.querySelector('input').disabled = pasif;
   }
   const k = $('#kapsam');
   k.textContent = S.kapsam.metin;
