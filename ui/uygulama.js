@@ -479,6 +479,14 @@ document.addEventListener('keydown', e => {
   else if (acikKutu) kutuAc(null, true);
 });
 
+// Açık karenin dışına tıklanınca kare kapanır. Karelerin kendi içi ve "Ekle" penceresi hariç;
+// tıklanan düğme (güç, tema, ayarlar) kendi işini de yapar.
+document.addEventListener('click', e => {
+  if (!acikKutu || gorunum !== 'ana' || !$('#ekle').hidden) return;
+  if (e.target.closest('.kutu, #ekle')) return;
+  kutuAc(null);
+});
+
 // ---------- başlangıç ----------
 
 temaUygula();
