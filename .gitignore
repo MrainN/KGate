@@ -5,3 +5,5 @@ dist/
 dagitim/
 ekran/
 *.spec
+*.pyc
+*.log
