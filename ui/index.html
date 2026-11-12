@@ -18,6 +18,8 @@
   <symbol id="s-arti" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13" /></symbol>
   <symbol id="s-uyg" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" /></symbol>
   <symbol id="s-dns" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2" /><path d="M3.8 12h16.4M12 3.8c2.3 2.3 3.4 5 3.4 8.2s-1.1 5.9-3.4 8.2c-2.3-2.3-3.4-5-3.4-8.2S9.7 6.1 12 3.8Z" /></symbol>
+  <symbol id="s-ara" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.3" /><path d="m15.5 15.5 4.5 4.5" /></symbol>
+  <symbol id="s-nabiz" viewBox="0 0 24 24"><path d="M3 12h4l2.5-5.5 5 11L17 12h4" /></symbol>
   <symbol id="s-dosya" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20V3.5Z" /><path d="M14 3.5V8h4" /></symbol>
 </svg>
 
@@ -52,6 +54,9 @@
       </button>
       <div class="durum-yazi" id="durum-yazi" role="status" aria-live="polite">Kapalı</div>
       <div class="durum-alt" id="durum-alt">Açmak için düğmeye bas</div>
+      <div class="sina" id="sina" aria-live="polite">
+        <button class="sina-dugme" id="sina-dugme"><svg><use href="#s-nabiz" /></svg><span id="sina-yazi">Bağlantıyı sına</span></button>
+      </div>
       <div class="not" id="not" role="status" hidden></div>
       <div class="uyari" id="baska" hidden>
         <p>Motor zaten başka bir yerden çalışıyor. Buradan yönetmek için önce onu durdur.</p>
@@ -110,6 +115,17 @@
         <section class="grup">
           <h2>Engel aşma ayarı</h2>
           <div class="profiller" id="profiller" role="radiogroup" aria-label="Engel aşma ayarı"></div>
+          <div class="test">
+            <div class="test-satir">
+              <button class="dugme birincil" id="test-bul"><svg><use href="#s-ara" /></svg><span id="test-bul-yazi">En iyi ayarı bul</span></button>
+              <button class="dugme ikincil kucuk" id="test-iptal" hidden>İptal</button>
+            </div>
+            <div class="test-kutu" id="test-kutu" role="status" aria-live="polite" hidden>
+              <div class="test-cubuk" aria-hidden="true"><span id="test-cubuk"></span></div>
+              <p class="test-metin" id="test-metin"></p>
+              <ul class="test-hostlar" id="test-hostlar"></ul>
+            </div>
+          </div>
           <div class="grup-alt">
             <span class="soluk">Çalışmıyorsa sıradakini dene.</span>
             <button class="dugme ikincil kucuk" id="calisana-don">Çalışan ayara dön</button>
@@ -156,17 +172,20 @@
         </section>
       </div>
     </div>
+    <p class="surum-alt" id="surum-alt"></p>
   </section>
 
   <!-- HAKKINDA -->
   <section class="gorunum hakkinda" id="hakkinda" aria-label="Hakkında ve lisanslar" hidden inert>
     <div class="hakkinda-sol kaydir">
+      <p class="surum-hak" id="surum-hak"></p>
       <p>KGate, aşağıdaki açık kaynak projeleri kullanan bir arayüzdür. Engel aşma motoru KGate'in yazarına ait değildir; değiştirilmeden gömülüdür.</p>
       <ul class="maddeler">
         <li><b>GoodbyeDPI</b> v0.2.3rc3 — ValdikSS — Apache License 2.0 — github.com/ValdikSS/GoodbyeDPI</li>
-        <li><b>WinDivert</b> — basil00 — GNU LGPL v3 — kaynak kodu: github.com/basil00/WinDivert</li>
+        <li><b>WinDivert</b> 2.2 — basil00 — GNU LGPL v3 — kaynak kodu: github.com/basil00/WinDivert</li>
         <li>GoodbyeDPI içindekiler: uthash (Troy D. Hanson, BSD), getline (The NetBSD Foundation, BSD)</li>
         <li>Arayüz: pywebview (Roman Sirokov, BSD 3-Clause), Microsoft WebView2 SDK (Microsoft, BSD 3-Clause), Python.NET ve clr-loader (MIT), Bottle (MIT), proxy_tools (MIT), typing_extensions (PSF), pystray (Moses Palmér, LGPL v3), Pillow (MIT-CMU), Python (PSF)</li>
+        <li>Paketleme sırasında exe'ye girenler: six (MIT), cffi (MIT-0), pycparser (BSD 3-Clause), packaging (Apache 2.0 / BSD 2-Clause), setuptools (MIT), OpenSSL (Apache 2.0), libffi (MIT), PyInstaller önyükleyicisi (GPL v2 + önyükleyici istisnası), Microsoft Visual C++ çalışma zamanı</li>
         <li>Pencere, Windows'un kendi Microsoft Edge WebView2 bileşeniyle çizilir.</li>
         <li>Türkiye için ayar önerileri goodbyedpi-0.2.3rc3-turkey paketindeki betiklerden alınmıştır.</li>
       </ul>

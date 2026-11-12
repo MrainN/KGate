@@ -28,6 +28,8 @@ YAZI = {True: "#ECEDEF", False: "#2A2D32"}
 GEN, BOY = 780, 500  # pencerenin dış boyutu (mantıksal piksel; iç alan ≈ 764×461); ui/stil.css buna göre
 WEBVIEW2 = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"  # Microsoft'un belgelediği WebView2 Runtime kimliği
 NOT_DEGISTI = "Değişiklik uygulandı. Açık tarayıcı ve uygulamaları kapatıp yeniden aç."
+TEST_SURUYOR = {True: "Ayar testi sürüyor. Bitmesini bekle ya da Ayarlar'daki İptal'e bas.",
+                False: "Bağlantı sınanıyor, birkaç saniye bekle."}
 
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 k32.CreateEventW.restype = ctypes.c_void_p
@@ -192,6 +194,15 @@ class Api:
     def lisanslar(self):
         return c.lisanslar()
 
+    def test_bul(self):
+        return self._u.test_basla(tam=True)
+
+    def test_sina(self):
+        return self._u.test_basla(tam=False)
+
+    def test_iptal(self):
+        return self._u.test_iptal()
+
 
 class Uygulama:
     def __init__(self, olay, tepside):
@@ -209,6 +220,9 @@ class Uygulama:
         self.gorunur = not tepside
         self.simgeler = {}  # uygulama kimliği → data: URL ya da None
         self.hwnd = None
+        # Bağlantı testi: tam = "En iyi ayarı bul", değilse ana ekrandaki "Bağlantıyı sına". Sonuç yalnız bellekte.
+        self.test = {"suruyor": False, "tam": False, "metin": "", "hostlar": [], "sonuc": None, "adim": 0, "toplam": 0}
+        self.iptal = threading.Event()
 
     # ---------- başlangıç ----------
 
@@ -299,6 +313,8 @@ class Uygulama:
                 "dns_secili": self.ayarlar["dns"],
                 "profiller": [{"id": p["id"], "ad": p["ad"]} for p in self.katalog["profiller"]],
                 "profil": self.ayarlar["profil"],
+                "test": {**self.test, "hostlar": [list(x) for x in self.test["hostlar"]]},
+                "surum": c.SURUM,
             }
 
     def it(self):
@@ -324,6 +340,8 @@ class Uygulama:
         self.durum_ = durum
         if durum != "acik":
             self.calisan = None
+            if not self.test["suruyor"] and not self.test["tam"]:
+                self.test["sonuc"] = None  # "Bağlantıyı sına" sonucu yalnız o açık oturum için geçerli
         self.tepsi.icon = simge_resmi(64, durum != "kapali")
         self.tepsi.title = f"{c.BASLIK} — {'Açık' if durum == 'acik' else 'Kapalı' if durum == 'kapali' else 'Başlatılıyor'}"
         self.tepsi.update_menu()
@@ -341,7 +359,7 @@ class Uygulama:
     def degistir(self, islem, yeniden_baslat=True):
         """Ayarı değiştir (islem False dönerse değişiklik yok), kaydet, gerekiyorsa yeniden başlat; yeni durumu dön."""
         with self.kilit:
-            if islem() is not False:
+            if not self.test_engeli() and islem() is not False:
                 self.ayar_degisti(yeniden_baslat)
             return self.durum()
 
@@ -416,7 +434,9 @@ class Uygulama:
 
     def ac_kapa(self):
         with self.kilit:
-            if self.durum_ != "kapali":
+            if self.test_engeli():
+                pass
+            elif self.durum_ != "kapali":
                 self.calis.durdur()
                 self.durum_ayarla("kapali")
             else:
@@ -516,7 +536,9 @@ class Uygulama:
 
     def baskasini_durdur(self):
         with self.kilit:
-            if c.baskasini_durdur():
+            if self.test_engeli():
+                pass
+            elif c.baskasini_durdur():
                 self.baska = False
             else:
                 self.hata = {"metin": "Çalışan motor durdurulamadı. Onu açtığın pencereyi kapat.", "cikti": ""}
@@ -526,6 +548,96 @@ class Uygulama:
         with self.kilit:
             self.hata = None
             return self.durum()
+
+    # ---------- bağlantı testi ----------
+    # Test sürerken motoru ya da ayarları değiştiren her istek (güç düğmesi, tepsi, ayarlar, uygulama listesi)
+    # kısa bir notla reddedilir; test kendi işini bitirir ya da İptal ile önceki duruma döner.
+
+    def test_engeli(self):
+        """Kilit tutulurken: test sürüyorsa not bırakır ve True döner."""
+        if not self.test["suruyor"]:
+            return False
+        self.not_ = {"metin": TEST_SURUYOR[self.test["tam"]], "no": time.time()}
+        return True
+
+    def test_basla(self, tam):
+        with self.kilit:
+            if self.test["suruyor"]:
+                return self.durum()  # ikinci tıklama bir şey yapmaz
+            hata = None
+            if tam and self.baska:
+                hata = "Motor başka bir yerden çalışıyor. Önce onu durdur."
+            elif tam:
+                try:
+                    c.kapsam(self.ayarlar, self.katalog)
+                except ValueError as e:
+                    hata = str(e)
+            if hata:
+                self.test = {"suruyor": False, "tam": tam, "metin": hata, "hostlar": [], "sonuc": "yok",
+                             "adim": 0, "toplam": 0}
+                return self.durum()
+            self.iptal = threading.Event()
+            self.test = {"suruyor": True, "tam": tam, "metin": "Hazırlanıyor…", "hostlar": [], "sonuc": None,
+                         "adim": 0, "toplam": 0}
+            hedefler = c.test_hedefleri(self.ayarlar, self.katalog)
+            secili, acikti = self.ayarlar["profil"], self.durum_ != "kapali"
+            profiller = [(p["id"], p["ad"].split(" (")[0]) for p in self.katalog["profiller"]]
+        threading.Thread(target=self.test_isci, args=(tam, hedefler, secili, acikti, profiller, self.iptal),
+                         daemon=True).start()
+        return self.durum()
+
+    def test_iptal(self):
+        with self.kilit:
+            if self.test["suruyor"] and not self.iptal.is_set():
+                self.iptal.set()
+                self.test["metin"] = "İptal ediliyor…"
+            return self.durum()
+
+    def test_bildir(self, **degisen):
+        if "satirlar" in degisen:  # çekirdek "satirlar" der, ekrana giden durumda "hostlar"
+            degisen["hostlar"] = degisen.pop("satirlar")
+        with self.kilit:
+            self.test.update(degisen)
+        self.it()
+
+    def test_isci(self, tam, hedefler, secili, acikti, profiller, iptal):
+        try:
+            if tam:
+                s = c.ayar_ara(profiller, secili, acikti, hedefler, c.baglanti_dene,
+                               lambda p, a: self.test_uygula(p, a, iptal), iptal.is_set, self.test_bildir)
+            else:
+                s = c.sina(hedefler, c.baglanti_dene, iptal.is_set, self.test_bildir)
+                iyi = bool(s) and all(ok for _, ok in s)
+                s = {"sonuc": "iyi" if iyi else "kotu", "metin": "Siteler açılıyor ✓" if iyi else
+                     "Site açılmadı ✗ — Ayarlar'dan 'En iyi ayarı bul'u dene"}
+        except Exception as e:
+            s = {"sonuc": "yok", "metin": f"Test yarıda kaldı: {e}"}
+        with self.kilit:
+            self.test.update(suruyor=False, sonuc=s["sonuc"], metin=s["metin"],
+                             adim=self.test["toplam"] if s["sonuc"] == "bulundu" else self.test["adim"])
+        self.it()
+
+    def test_uygula(self, profil, acik, iptal):
+        """Arama adımı: profili seçip kaydeder, motoru durdurur; acik ise mevcut başlatma yoluyla yeniden başlatır,
+        ~2 sn bekler ve motor hâlâ çalışıyorsa True döner. Kilit yalnız kısa adımlarda tutulur."""
+        with self.kilit:
+            if self.bitti:
+                return False  # çıkış başladı: motor yeniden açılmasın
+            if self.ayarlar["profil"] != profil:
+                self.ayarlar["profil"] = profil
+                c.ayar_kaydet(self.ayarlar)
+                self.tepsi.update_menu()
+            if self.durum_ != "kapali" or self.calis.calisiyor():
+                self.calis.durdur()  # DNS önbelleğini de temizler
+                self.durum_ayarla("kapali")
+            basladi = self.baslat() if acik else True
+        self.it()
+        if not acik or not basladi:
+            return basladi
+        iptal.wait(2)
+        c.dns_temizle()  # motor otururken önbelleğe girmiş eski (engelli) DNS cevapları teste karışmasın
+        with self.kilit:
+            return self.calis.calisiyor()
 
     # ---------- pencere ----------
 
@@ -573,6 +685,7 @@ class Uygulama:
         self.gorunurluk(True)
 
     def cikis(self):
+        self.iptal.set()  # süren test motoru yeniden açmasın (test_uygula bitti'ye de bakar)
         with self.kilit:
             if self.durum_ != "kapali":
                 self.calis.durdur()

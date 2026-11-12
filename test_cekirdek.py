@@ -1,5 +1,6 @@
 """Çekirdek testleri: python test_cekirdek.py"""
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -342,5 +343,119 @@ with tempfile.TemporaryDirectory() as d:
             assert "doğrulanamadı" in str(e), str(e)
     finally:
         c.os.replace = gercek_replace
+
+# 20. Bağlantı testi hedefleri: alan adlı uygulamaların ilk adresi; tüm siteler kapsamında ya da hedef yoksa yedek; en çok 3.
+YEDEK = ["discord.com", "www.roblox.com"]
+assert c.test_hedefleri(ac(ayar(), "discord", "roblox"), K) == ["discord.com", "roblox.com"]
+assert c.test_hedefleri(ac(ayar(), "roblox"), K) == ["roblox.com"]
+assert c.test_hedefleri(ac(ayar(), "discord", "chrome"), K) == YEDEK          # tarayıcı açık: tüm siteler
+a = c.ayar_dogrula({"uygulamalar": [{"id": "hepsi", "acik": True}, {"id": "discord", "acik": True}]}, K)
+assert c.test_hedefleri(a, K) == YEDEK                                         # Her yerde
+assert c.test_hedefleri(ac(ayar()), K) == YEDEK                                # hiçbiri açık değil
+a = ac(ayar(), "discord", "roblox")
+a["uygulamalar"] += [{"id": f"ozel-{i}", "ad": str(i), "tur": "alan", "alanlar": [f"site{i}.com", "x.com"], "acik": True}
+                     for i in range(3)] + [{"id": "ozel-bos", "ad": "Boş", "tur": "alan", "alanlar": [], "acik": True}]
+assert c.test_hedefleri(a, K) == ["discord.com", "roblox.com", "site0.com"]   # en çok 3
+assert c.baglanti_dene("kotu host\r\nX: y") is False and c.baglanti_dene("") is False  # istek satırına giremez
+
+
+# 21. "En iyi ayarı bul" durum makinesi: sahte dene + sahte motor (yönetici izni ve ağ yok).
+PROF = [("p1", "Ayar 1"), ("p2", "Ayar 2"), ("p3", "Ayar 3"), ("p4", "Ayar 4")]
+HEDEF = ["discord.com", "roblox.com"]
+
+
+class SahteMotor:
+    def __init__(self, profil, acik, acilan=None, baslamaz=False):
+        self.profil, self.acik, self.acilan, self.baslamaz = profil, acik, acilan or set(), baslamaz
+        self.gecmis, self.bildirim = [], []
+
+    def uygula(self, p, acik):
+        self.gecmis.append((p, acik))
+        self.profil, self.acik = p, acik and not self.baslamaz
+        return self.acik if acik else True
+
+    def dene(self, host):  # motor kapalıyken "motorsuz" kümesine bakar
+        return (self.profil if self.acik else None) in self.acilan
+
+    def bildir(self, **k):
+        self.bildirim.append(k)
+
+
+def ara(m, iptal=lambda: False, dene=None):
+    return c.ayar_ara(PROF, m.profil, m.acik, HEDEF,
+                      dene or m.dene, m.uygula, iptal, m.bildir)
+
+
+# İlk profil (seçili) işe yaramaz, üçüncüsü yarar: Ayar 3 seçili, motor açık kalır; dördüncü hiç denenmez.
+m = SahteMotor("p1", False, acilan={"p3"})
+s = ara(m)
+assert s["sonuc"] == "bulundu" and s["profil"] == "p3" and (m.profil, m.acik) == ("p3", True), s
+assert m.gecmis == [("p1", False), ("p1", True), ("p2", True), ("p3", True)], m.gecmis
+assert any(b.get("metin") == "Ayar 3 deneniyor…" for b in m.bildirim)
+assert [b["satirlar"] for b in m.bildirim if "satirlar" in b][-1] == [["discord.com", True], ["roblox.com", True]]
+
+# Seçili profilden başlar, kalanlar katalog sırasıyla.
+m = SahteMotor("p3", True, acilan={"p2"})
+assert ara(m)["profil"] == "p2" and m.gecmis == [("p3", False), ("p3", True), ("p1", True), ("p2", True)], m.gecmis
+
+# Hiçbiri işe yaramaz: önceki profil ve açık/kapalı durumu geri gelir.
+for bas_acik in (True, False):
+    m = SahteMotor("p2", bas_acik)
+    s = ara(m)
+    assert s["sonuc"] == "yok" and s["metin"] == c.HICBIRI, s
+    assert (m.profil, m.acik) == ("p2", bas_acik) and m.gecmis[-1] == ("p2", bas_acik), m.gecmis
+    assert len([g for g in m.gecmis if g[1]]) == 4 + bas_acik
+
+# Motorsuz da her şey açılıyor: hiçbir profil denenmez, durum geri gelir.
+m = SahteMotor("p1", True, acilan={None})
+s = ara(m)
+assert s["sonuc"] == "zaten" and s["metin"] == c.ZATEN and m.gecmis == [("p1", False), ("p1", True)], (s, m.gecmis)
+
+# Hedeflerden yalnız biri açılıyorsa başarı sayılmaz.
+m = SahteMotor("p1", False)
+assert ara(m, dene=lambda h: m.acik and h == "discord.com")["sonuc"] == "yok"
+
+# Motor açılamıyor (geliştirme kipi / yönetici izni yok): bir kez denenir, açık bir hatayla geri dönülür.
+m = SahteMotor("p1", False, baslamaz=True)
+s = ara(m)
+assert s["sonuc"] == "motor" and (m.profil, m.acik) == ("p1", False) and m.gecmis == [("p1", False), ("p1", True), ("p1", False)], m.gecmis
+
+# İptal: Ayar 2 denenirken iptal edilir; Ayar 3 hiç denenmez, durum geri gelir.
+m = SahteMotor("p1", True)
+s = ara(m, iptal=lambda: ("p2", True) in m.gecmis)
+assert s["sonuc"] == "iptal" and s["metin"] == c.IPTAL and ("p3", True) not in m.gecmis, m.gecmis
+assert (m.profil, m.acik) == ("p1", True) and m.gecmis[-1] == ("p1", True)
+
+# İptal motorsuz testin ortasında: hiçbir profil başlatılmaz.
+m = SahteMotor("p4", False)
+dene_sayisi = []
+s = ara(m, iptal=lambda: len(dene_sayisi) >= 1, dene=lambda h: dene_sayisi.append(h) or False)
+assert s["sonuc"] == "iptal" and dene_sayisi == ["discord.com"] and m.gecmis == [("p4", False), ("p4", False)], m.gecmis
+
+# Beklenmeyen hata: önceki duruma dönülür, hata yukarı iletilir.
+m = SahteMotor("p1", True)
+try:
+    ara(m, dene=lambda h: (_ for _ in ()).throw(RuntimeError("bozuk")))
+    raise AssertionError("hata iletilmeliydi")
+except RuntimeError:
+    assert (m.profil, m.acik) == ("p1", True)
+
+# 22. Gerçek ağ: normalde açık bir adrese bağlantı (çevrimdışıysa atlanır).
+# example.com değil: kök sertifikası bu PC'nin Windows deposunda yok (Windows kökleri ihtiyaç oldukça indirir,
+# OpenSSL yalnız depoda olanı görür) ve doğrulama bilerek açık. Bu sınır OKUBENI'de "Hata nerede çıkabilir"de.
+try:
+    socket_ok = bool(__import__("socket").getaddrinfo("www.microsoft.com", 443))
+except OSError:
+    socket_ok = False
+if socket_ok:
+    assert c.baglanti_dene("www.microsoft.com"), "www.microsoft.com açılmalıydı"
+else:
+    print("ağ yok: gerçek bağlantı testi atlandı")
+
+# 23. Sürüm tek yerde; paylaşım notunda ve değişiklik günlüğünde aynı.
+assert re.fullmatch(r"\d+\.\d+\.\d+", c.SURUM)
+for dosya in ("Oku beni.txt", "CHANGELOG.md"):
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), dosya), encoding="utf-8") as f:
+        assert c.SURUM in f.read(), dosya
 
 print("tüm testler geçti")

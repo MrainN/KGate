@@ -56,7 +56,73 @@ function uygula(s) {
   ozetler();
   ayarlarCiz();
   hazirCiz();
+  testCiz();
 }
+
+// ---------- bağlantı testi ----------
+// Ana ekran: motor açıkken küçük "Bağlantıyı sına"; sonuç aynı yere yazılır (yer önceden ayrılı, yerleşim kaymaz).
+// Ayarlar: "En iyi ayarı bul" + ilerleme çubuğu (yalnız transform) + adres başına ✓/✗.
+
+const hostSatiri = ([ad, ok]) => h('li', { class: ok == null ? 'bekliyor' : ok ? 'iyi' : 'kotu' },
+  h('span', { class: 'isaret', 'aria-hidden': 'true', text: ok == null ? '' : ok ? '✓' : '✗' }),
+  h('span', { text: ad }), h('span', { class: 'gorunmez', text: ok == null ? 'deneniyor' : ok ? 'açılıyor' : 'açılmadı' }));
+
+function belir(e) {
+  if (hareket()) e.animate([{ opacity: 0, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+}
+
+let sinaImza = '', testImza = '';
+function testCiz() {
+  const t = S.test;
+  // ana ekran
+  const sina = $('#sina'), dug = $('#sina-dugme');
+  const hizli = !t.tam, gorunur = S.durum === 'acik';
+  let metin = 'Bağlantıyı sına', sinif = '';
+  if (hizli && t.suruyor) {
+    const son = t.hostlar[t.hostlar.length - 1];
+    metin = son ? `Sınanıyor… ${son[0]}` : 'Sınanıyor…'; sinif = 'suruyor';
+  } else if (hizli && t.sonuc) { metin = t.metin; sinif = t.sonuc; }
+  sina.classList.toggle('gizli', !gorunur);
+  sina.inert = !gorunur;
+  dug.className = 'sina-dugme ' + sinif;
+  dug.disabled = t.suruyor;
+  dug.title = sinif === 'iyi' || sinif === 'kotu' ? 'Yeniden sına' : 'Sitelerin açılıp açılmadığına bak';
+  if (sinaImza !== sinif + '|' + metin) {
+    const degisti = sinaImza.split('|')[0] !== sinif;
+    sinaImza = sinif + '|' + metin;
+    $('#sina-yazi').textContent = metin;
+    if (degisti && gorunur) belir(dug);
+  }
+
+  // ayarlar
+  const tam = t.tam && (t.suruyor || t.sonuc);
+  $('#test-bul').disabled = t.suruyor;
+  $('#test-bul-yazi').textContent = t.tam && t.suruyor ? 'Aranıyor…' : 'En iyi ayarı bul';
+  $('#test-iptal').hidden = !(t.tam && t.suruyor);
+  $('#test-iptal').disabled = t.metin === 'İptal ediliyor…';
+  $('#calisana-don').disabled = t.suruyor;
+  const p = $('#profiller');
+  p.classList.toggle('kilitli', t.suruyor);
+  for (const r of p.querySelectorAll('input')) r.disabled = t.suruyor;
+  const kutu = $('#test-kutu');
+  const yeni = !!tam && kutu.hidden;
+  kutu.hidden = !tam;
+  if (!tam) return;
+  kutu.className = 'test-kutu ' + (t.suruyor ? 'suruyor' : t.sonuc === 'bulundu' ? 'iyi' : t.sonuc === 'zaten' || t.sonuc === 'iptal' ? 'notr' : 'kotu');
+  const oran = t.toplam ? Math.min(1, (t.adim + (t.suruyor ? 0.5 : 1)) / t.toplam) : 0;
+  $('#test-cubuk').style.transform = `scaleX(${t.suruyor || t.sonuc === 'bulundu' ? oran : 0})`;
+  $('#test-metin').textContent = t.metin;
+  const imza = JSON.stringify(t.hostlar);
+  if (imza !== testImza) {
+    testImza = imza;
+    $('#test-hostlar').replaceChildren(...t.hostlar.map(hostSatiri));
+  }
+  if (yeni) belir(kutu);
+}
+
+$('#sina-dugme').addEventListener('click', () => cagir('test_sina'));
+$('#test-bul').addEventListener('click', () => cagir('test_bul'));
+$('#test-iptal').addEventListener('click', () => cagir('test_iptal'));
 
 const YAZILAR = {
   kapali: ['Kapalı', 'Açmak için düğmeye bas', 'Aç'],
@@ -180,6 +246,8 @@ function ayarlarCiz() {
   for (const r of p.querySelectorAll('input')) r.checked = r.value === S.profil;
   $('#otomatik').checked = S.otomatik;
   $('#animasyon').checked = S.animasyon;
+  $('#surum-alt').textContent = `KGate ${S.surum}`;
+  $('#surum-hak').textContent = `Sürüm ${S.surum}`;
   $('#komut').textContent = S.komut;
   const c = $('#calisan-durum');
   c.textContent = S.calisan.metin;

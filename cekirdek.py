@@ -11,14 +11,18 @@ import json
 import os
 import re
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import threading
+import time
 from collections import deque
 from xml.sax.saxutils import escape
 
 AD = "KGate"        # ASCII kimlik: exe adı, ProgramData klasörü, görev adı, olay adı
 BASLIK = "KGate"    # ekranda görünen ad
+SURUM = "1.0.0"     # tek sürüm kaynağı: Hakkında, ayarlar alt bilgisi, exe sürüm bilgisi (derle.bat)
 
 def yonetici_mi():
     try:
@@ -511,6 +515,119 @@ def komut_metni(ayarlar, katalog):
         return "goodbyedpi.exe " + subprocess.list2cmdline(komut_uret(ayarlar, katalog))
     except ValueError as e:
         return f"(başlatılamaz: {e})"
+
+
+# ---------- bağlantı testi ("En iyi ayarı bul", "Bağlantıyı sına") ----------
+# Gizlilik: yalnız test_hedefleri()'nin verdiği adreslere düz bir "GET /" gider; sonuç yalnız bellekte geçti/kaldı.
+
+TEST_YEDEK = ("discord.com", "www.roblox.com")  # tüm siteler kapsamında ya da başka hedef yoksa
+TEST_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"  # genel tarayıcı kimliği; KGate'e özgü bir şey gönderilmez
+ZATEN = "Bu internette siteler zaten açılıyor; ayar testi anlamlı değil."
+HICBIRI = "Hiçbir ayar işe yaramadı. DNS'i değiştirip yeniden dene; internet bağlantını kontrol et."
+IPTAL = "Test iptal edildi; önceki ayara dönüldü."
+MOTOR_ACILMADI = "Motor açılamadı, ayar denenemedi. Önceki ayara dönüldü."
+
+
+def baglanti_dene(host, sure=4):
+    """host:443'e sertifikası doğrulanmış TLS (SNI = host) ve "GET /". Bir HTTP durum satırı gelirse True
+    (hangi kod olursa olsun site açılıyor demektir). Sıfırlama, zaman aşımı, TLS/sertifika ya da DNS hatası: False."""
+    if not isinstance(host, str) or len(host) > 253 or not ALAN_DESENI.match(host):
+        return False  # istek satırına yalnız temiz alan adı girer
+    son = time.monotonic() + sure
+
+    def kalan():
+        return max(0.05, son - time.monotonic())
+    try:
+        # shortcut: getaddrinfo (DNS) zaman aşımına uymaz, Windows'un kendi süresi geçerli; takılırsa iptal bir sonraki adreste işler.
+        with socket.create_connection((host, 443), timeout=sure) as ham:
+            ham.settimeout(kalan())
+            with ssl.create_default_context().wrap_socket(ham, server_hostname=host) as s:  # doğrulama açık, kapatılmaz
+                s.settimeout(kalan())
+                s.sendall(f"GET / HTTP/1.1\r\nHost: {host}\r\nUser-Agent: {TEST_UA}\r\nAccept: */*\r\n"
+                          "Connection: close\r\n\r\n".encode("ascii"))
+                ilk = b""
+                while len(ilk) < 12 and b"\n" not in ilk:
+                    s.settimeout(kalan())
+                    parca = s.recv(64)
+                    if not parca:
+                        break
+                    ilk += parca
+        return re.match(rb"HTTP/\d(?:\.\d)? \d{3}", ilk) is not None
+    except (OSError, ValueError):  # ssl.SSLError ve socket.timeout da OSError
+        return False
+
+
+def test_hedefleri(ayarlar, katalog):
+    """Denenecek adresler (en çok 3): açık her alan adlı uygulamanın ilk adresi; tüm siteler kapsamında
+    (Her yerde ya da tarayıcı açık) ya da başka hedef yoksa discord.com ve www.roblox.com."""
+    acik = [u for u in uygulamalar(ayarlar, katalog) if u.get("acik")]
+    hedefler = []
+    if not any(u.get("tur") == "tarayici" for u in acik):
+        for u in acik:
+            for a in alan_temizle("\n".join(u.get("alanlar", [])))[:1]:
+                if a not in hedefler:
+                    hedefler.append(a)
+    return (hedefler or list(TEST_YEDEK))[:3]
+
+
+def sina(hedefler, dene, iptal, bildir):
+    """Hedefleri sırayla dener; [[adres, True/False], ...] ya da iptal edildiyse None.
+    Her adımda bildir(satirlar=...) çağrılır (sürmekte olan adresin sonucu None)."""
+    satirlar = []
+    for h in hedefler:
+        if iptal():
+            return None
+        satirlar.append([h, None])
+        bildir(satirlar=[list(x) for x in satirlar])
+        satirlar[-1][1] = bool(dene(h))
+        bildir(satirlar=[list(x) for x in satirlar])
+    return satirlar
+
+
+def ayar_ara(profiller, secili, acikti, hedefler, dene, uygula, iptal, bildir):
+    """En iyi ayar araması; arka plan iş parçacığında çağrılır, yönetici izni ya da ağ gerektirmeden sınanabilir.
+    profiller: [(kimlik, ad)] katalog sırasıyla. secili/acikti: aramadan önceki profil ve motor açık mıydı.
+    uygula(profil, acik) -> bool: profili seçer ve kaydeder; acik ise motoru (yeniden) başlatıp ~2 sn bekler,
+    çalışıyorsa True; acik değilse motoru durdurur. Önce motor kapalıyken denenir; sonra seçili profil, ardından
+    kalanlar katalog sırasıyla. Başarı = bütün hedefler açılıyor: o profil seçili ve motor açık kalır. Diğer her
+    sonuçta (zaten açık, hiçbiri, motor açılamadı, iptal, hata) önceki profil ve açık/kapalı durumu geri yüklenir.
+    Dönüş: {"sonuc": bulundu|zaten|yok|motor|iptal, "metin", "profil"}."""
+    toplam = len(profiller) + 1
+
+    def geri(sonuc, metin):
+        uygula(secili, acikti)
+        return {"sonuc": sonuc, "metin": metin, "profil": secili}
+
+    def hepsi_acik(s):
+        return bool(s) and all(ok for _, ok in s)
+    try:
+        bildir(metin="Önce motor kapalıyken deneniyor…", satirlar=[], adim=0, toplam=toplam)
+        uygula(secili, False)
+        s = sina(hedefler, dene, iptal, bildir)
+        if s is None:
+            return geri("iptal", IPTAL)
+        if hepsi_acik(s):
+            return geri("zaten", ZATEN)
+        sira = [p for p in profiller if p[0] == secili] + [p for p in profiller if p[0] != secili]
+        for i, (kimlik, ad) in enumerate(sira, 1):
+            if iptal():
+                return geri("iptal", IPTAL)
+            bildir(metin=f"{ad} deneniyor…", satirlar=[], adim=i, toplam=toplam)
+            calisti = uygula(kimlik, True)
+            if iptal():
+                return geri("iptal", IPTAL)
+            if not calisti:
+                return geri("motor", MOTOR_ACILMADI)
+            s = sina(hedefler, dene, iptal, bildir)
+            if s is None:
+                return geri("iptal", IPTAL)
+            if hepsi_acik(s):
+                return {"sonuc": "bulundu", "profil": kimlik,
+                        "metin": f"{ad} işe yaradı ✓ Seçildi ve açık bırakıldı. Açık tarayıcıyı kapatıp yeniden aç."}
+        return geri("yok", HICBIRI)
+    except Exception:
+        uygula(secili, acikti)  # beklenmeyen hata da önceki duruma döndürür
+        raise
 
 
 # ---------- çalışan komut (Windows'tan okunur) ----------

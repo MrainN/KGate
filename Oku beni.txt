@@ -1,4 +1,4 @@
-KGate
+KGate 1.0.0
 
 KGate, Türkiye'de erişimi engellenen sitelere ve uygulamalara (Discord, Roblox gibi)
 bağlanabilmen için bilgisayarında çalışan küçük bir programdır. İçinde GoodbyeDPI adlı
@@ -30,8 +30,10 @@ Sağ üstteki güneş/ay düğmesi açık ve koyu görünüm arasında geçiş y
 
 - Bir ayarı değiştirdikten sonra açık tarayıcıyı ve uygulamaları kapatıp yeniden aç.
   Değişiklik ancak öyle etki eder.
-- Çalışmazsa: Ayarlar > "Engel aşma ayarı" bölümünde sıradakini (Ayar 2, Ayar 3...) dene.
-  Bozulursa "Çalışan ayara dön" düğmesine bas.
+- Açıkken ana ekrandaki "Bağlantıyı sına" ile sitelerin gerçekten açılıp açılmadığına bakabilirsin.
+- Çalışmazsa: Ayarlar > "Engel aşma ayarı" bölümünde "En iyi ayarı bul"a bas. KGate Ayar 1-4'ü
+  kendisi dener, işe yarayanı seçip açık bırakır. İstersen sıradakini (Ayar 2, Ayar 3...) elle de
+  seçebilirsin. Bozulursa "Çalışan ayara dön" düğmesine bas.
 - Pencereyi kapatınca KGate kapanmaz; saatin yanındaki simgede çalışmaya devam eder.
   Simgeye tıklayınca pencere geri gelir. Tamamen kapatmak için simgeye sağ tıkla, "Çıkış" de.
 - İstersen Ayarlar > "Windows açılınca başlat" ile bilgisayar açılınca kendiliğinden başlar.
@@ -48,7 +50,9 @@ GÜVENLİK
 
 KGate çalışma dosyalarını C:\ProgramData\KGate klasöründe tutar ve bu klasörü kendisi korur:
 içine yalnız yönetici izniyle yazılabilir, böylece başka bir program motorun dosyalarını
-değiştiremez. KGate hiçbir yere veri göndermez ve hiçbir şey toplamaz. Seçtiğin DNS sağlayıcısı
+değiştiremez. KGate hiçbir yere veri göndermez ve hiçbir şey toplamaz. Bağlantı testi yalnız
+denenen sitelere (açık uygulamaların ilk adresi; yoksa discord.com ve www.roblox.com) sıradan bir
+sayfa isteği gönderir ve sonucu kaydetmez. Seçtiğin DNS sağlayıcısı
 (ör. Yandex) girdiğin site adlarını görür; istemiyorsan DNS kutusundan "Yönlendirme yok"u seç.
 
 

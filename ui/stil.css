@@ -107,6 +107,22 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .durum-yazi { font: 600 18px/1.25 var(--baslik-tipi); transition: color .3s; }
 [data-durum="acik"] .durum-yazi { color: var(--vurgu-yazi); }
 .durum-alt { color: var(--soluk); font-size: 12.5px; margin-top: 3px; }
+/* "Bağlantıyı sına": yeri her durumda ayrılı (visibility), görünüp kaybolurken yalnız opacity değişir. */
+.sina { height: 40px; margin-top: 6px; display: flex; align-items: center; justify-content: center; transition: opacity .25s; }
+.sina.gizli { opacity: 0; visibility: hidden; transition: opacity .15s, visibility 0s .15s; }
+.sina-dugme {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 236px; padding: 4px 10px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--soluk); font-size: 12.5px; line-height: 1.3; cursor: pointer; text-align: left;
+  transition: background-color .15s, color .15s;
+}
+.sina-dugme svg { width: 15px; height: 15px; stroke-width: 2; }
+.sina-dugme:hover:not(:disabled) { background: var(--satir); color: var(--yazi); }
+.sina-dugme:disabled { cursor: default; }
+.sina-dugme.suruyor svg { animation: yanip 1s ease-in-out infinite alternate; }
+.sina-dugme.iyi { color: var(--vurgu-yazi); font-weight: 600; }
+.sina-dugme.kotu { color: var(--hata); font-weight: 600; }
+.sina-dugme.iyi svg, .sina-dugme.kotu svg { display: none; }
+@keyframes yanip { from { opacity: 1; } to { opacity: .25; } }
 .not { margin-top: 10px; font-size: 12px; color: var(--vurgu-yazi); max-width: 236px; transition: opacity .6s; }
 .not.sonuyor { opacity: 0; }
 
@@ -210,6 +226,36 @@ input[type="radio"]:checked { box-shadow: inset 0 0 0 2px var(--vurgu), inset 0 
 .profil:has(input:checked) { background: var(--secili); box-shadow: inset 0 0 0 1.5px var(--vurgu); }
 .profil:has(input:checked) small { color: var(--vurgu-yazi); }
 .profil:has(input:focus-visible) { outline: 2px solid var(--vurgu); outline-offset: 2px; }
+.profiller { transition: opacity .2s; }
+.profiller.kilitli { opacity: .55; pointer-events: none; }
+.dugme:disabled { opacity: .6; cursor: default; transform: none; }
+.birincil:disabled:hover { background: var(--turuncu); }
+#test-bul:disabled { opacity: 1; cursor: progress; }  /* arama sürerken düğme soluk değil; ilerleme altta */
+
+/* "En iyi ayarı bul" */
+.test { margin-top: 10px; }
+.test-satir { display: flex; gap: 8px; align-items: center; }
+#test-bul { flex: 1; }
+.test-kutu { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--satir); box-shadow: inset 0 0 0 1px var(--kenar); font-size: 12.5px; }
+.test-kutu.iyi { background: var(--secili); box-shadow: inset 0 0 0 1px var(--vurgu); }
+.test-kutu.iyi .test-metin { color: var(--vurgu-yazi); }
+.test-kutu.kotu { background: var(--hata-zemin); box-shadow: inset 0 0 0 1px var(--hata-kenar); }
+.test-kutu.kotu .test-metin { color: var(--hata); }
+.test-cubuk { height: 4px; border-radius: 2px; background: var(--kenar); overflow: hidden; margin-bottom: 9px; }
+.test-cubuk span { display: block; height: 100%; background: var(--vurgu); transform-origin: 0 50%; transform: scaleX(0); transition: transform .6s var(--egri); }
+.test-kutu:not(.suruyor) .test-cubuk { display: none; }
+.test-metin { font-weight: 600; }
+.test-hostlar { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.test-hostlar:not(:empty) { margin-top: 7px; }
+.test-hostlar li { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px 0 7px; border-radius: 11px;
+  background: var(--kart); box-shadow: inset 0 0 0 1px var(--kenar); font-size: 11.5px; }
+.test-hostlar .isaret { width: 10px; text-align: center; font-weight: 700; }
+.test-hostlar .iyi .isaret { color: var(--vurgu-yazi); }
+.test-hostlar .kotu .isaret { color: var(--hata); }
+.test-hostlar .bekliyor .isaret::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--soluk);
+  animation: yanip .7s ease-in-out infinite alternate; }
+.surum-alt { margin: 14px 0 0; text-align: center; font-size: 11.5px; color: var(--soluk); }
+.surum-hak { font-weight: 600; }
 .anahtar-satir { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
 .anahtar-satir span, .acilir span { display: flex; flex-direction: column; }
 .anahtar-satir small, .acilir small { font-size: 11.5px; color: var(--soluk); }
