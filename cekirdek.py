@@ -128,8 +128,17 @@ def katalog_yukle():
     raise FileNotFoundError("katalog.json bulunamadı")
 
 
+def _sistem32():
+    b = ctypes.create_unicode_buffer(260)
+    ctypes.windll.kernel32.GetSystemDirectoryW(b, 260)  # ortam değişkenine güvenilmez; yolu Windows'tan al
+    return b.value
+
+
 def _calistir(*komut):
-    return subprocess.run(komut, capture_output=True, creationflags=PENCERESIZ)
+    # Tam yol şart: yalın adla çağrılınca Windows önce uygulamanın kendi klasörüne bakar;
+    # oraya konan sahte icacls.exe / schtasks.exe yönetici haklarıyla çalışırdı.
+    ad = r"WindowsPowerShell\v1.0\powershell.exe" if komut[0] == "powershell" else komut[0] + ".exe"
+    return subprocess.run((os.path.join(_sistem32(), ad),) + komut[1:], capture_output=True, creationflags=PENCERESIZ)
 
 
 def windows_64bit():
@@ -154,7 +163,8 @@ YONETICILER = "*S-1-5-32-544"
 def _baglanti_mi(yol):
     """Klasör/dosya bir junction ya da symlink mi (reparse point)."""
     nitelik = ctypes.windll.kernel32.GetFileAttributesW(yol)
-    return nitelik != 0xFFFFFFFF and bool(nitelik & 0x400)  # FILE_ATTRIBUTE_REPARSE_POINT
+    # Yol yoksa INVALID_FILE_ATTRIBUTES döner; ctypes bunu -1 olarak verir (işaretli int).
+    return nitelik not in (-1, 0xFFFFFFFF) and bool(nitelik & 0x400)  # FILE_ATTRIBUTE_REPARSE_POINT
 
 
 def _baglanti_denetle(yol):
@@ -167,7 +177,7 @@ def _baglanti_denetle(yol):
             break
         kalan = ust
     for p in parcalar:
-        if os.path.exists(p) and _baglanti_mi(p):
+        if _baglanti_mi(p):  # exists() ile sorma: hedefi olmayan (kırık) bağlantıyı "yok" sayar
             raise MotorHatasi(f"Güvenlik: {p} bir bağlantı (junction/symlink). Klasörü silip uygulamayı yeniden aç.")
 
 
@@ -273,8 +283,9 @@ def _icacls(*argumanlar):
 def _kilitle(yol):
     """Tek öğe, özyinelemesiz: sahibi Yöneticiler, kendi ACE'leri silinir, korumalı kökten devralır.
     /T bilerek yok: icacls /T junction'ın içine girip hedefteki dosyaların iznini değiştirir (denendi)."""
-    _icacls(yol, "/setowner", YONETICILER, "/C", "/Q")
-    _icacls(yol, "/reset", "/C", "/Q")
+    # /L: öğe bir bağlantıya çevrilmişse hedefe değil bağlantının kendisine uygulanır.
+    _icacls(yol, "/setowner", YONETICILER, "/L", "/C", "/Q")
+    _icacls(yol, "/reset", "/L", "/C", "/Q")
 
 
 def veri_hazirla(kok=None):
@@ -585,7 +596,8 @@ def ayar_dogrula(ayarlar, katalog):
             s["alanlar"] = alan_temizle("\n".join(a for a in g["alanlar"] if isinstance(a, str))
                                         if isinstance(g["alanlar"], list) else "")
         exe = g.get("exe")
-        if isinstance(exe, str) and exe.lower().endswith(".exe") and os.path.isfile(exe):
+        # Ağ yolu (\\sunucu\...) kabul edilmez: yönetici süreç simge okurken o sunucuya kimlik bilgisi gönderirdi.
+        if isinstance(exe, str) and not exe.startswith(("\\\\", "//")) and exe.lower().endswith(".exe") and os.path.isfile(exe):
             s["exe"] = exe
         yeni.append(s)
     temiz["uygulamalar"] = yeni
