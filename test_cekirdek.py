@@ -148,6 +148,7 @@ with tempfile.TemporaryDirectory() as d:
     assert c.uygulama_exe({"exe": os.path.join(kok, "silindi.exe")}) is None
     del os.environ["KGATE_TEST"]
     assert all("simge" in u for u in K["uygulamalar"])
+assert K["uygulamalar"][-1]["id"] == "hepsi" and K["uygulamalar"][-1]["tur"] == "tarayici"
 
 # 13. Simge çıkarma: gerçek bir exe (python) PNG verir, önbelleğe bir kez yazılır; simgesiz dosya None.
 with tempfile.TemporaryDirectory() as d:

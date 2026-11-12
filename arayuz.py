@@ -231,8 +231,9 @@ class Uygulama:
         webview.settings["ALLOW_FILE_URLS"] = False
         webview.settings["ALLOW_DOWNLOADS"] = False
         webview.settings["REMOTE_DEBUGGING_PORT"] = None
-        # WebView2 verisi uygulamanın korumalı klasöründe (geliştirmede ayrı klasör).
-        webview.start(storage_path=os.path.join(c.VERI, "webview"))
+        # WebView2'nin korumalı alt süreçleri veri klasörüne yazmak zorunda; kilitli ProgramData'da pencere boş kalıyor.
+        # Bu yüzden tarayıcı verisi kullanıcının kendi LOCALAPPDATA'sında durur (motor ve ayarlar orada değil).
+        webview.start(storage_path=os.path.join(os.environ.get("LOCALAPPDATA", c.VERI), os.path.basename(c.VERI), "webview"))
         self.bitti = True
 
     def ilk_isler(self):
@@ -456,7 +457,7 @@ class Uygulama:
     def uyg_kaldir(self, kimlik):
         def islem():
             u = self._giris(kimlik)
-            if u is None:
+            if u is None or kimlik == "hepsi":  # "Her yerde" satırı sabit
                 return False
             self.ayarlar["uygulamalar"].remove(u)
         return self.degistir(islem)

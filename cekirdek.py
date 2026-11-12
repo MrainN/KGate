@@ -603,10 +603,15 @@ def ayar_yukle(katalog):
         os.replace(AYAR_DOSYASI, AYAR_DOSYASI + ".bozuk")
         ayarlar = {}
     ayarlar = ayar_dogrula(ayarlar, katalog)
-    if "uygulamalar" not in ayarlar:
+    ilk = "uygulamalar" not in ayarlar
+    if ilk:
         ayarlar = {**varsayilan_ayarlar(katalog, bulunan_uygulamalar(katalog)), **ayarlar}
     for anahtar, deger in varsayilan_ayarlar(katalog, set()).items():
         ayarlar.setdefault(anahtar, deger)
+    if not any(g["id"] == "hepsi" for g in ayarlar["uygulamalar"]):
+        # Eski ayar dosyası: "Her yerde" satırı en üste eklenir; ilk kurulumda açık; eski ayarda kapsam değişmesin diye yalnız bir tarayıcı açıksa açık.
+        ayarlar["uygulamalar"].insert(0, {"id": "hepsi", "acik": ilk or any(u.get("acik") and u.get("tur") == "tarayici"
+                                                                 for u in uygulamalar(ayarlar, katalog))})
     return ayarlar
 
 

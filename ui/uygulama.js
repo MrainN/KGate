@@ -126,10 +126,11 @@ function uygListe() {
       sw.addEventListener('change', () => cagir('uyg_degis', u.id, sw.checked));
       return h('li', { class: 'satir', 'data-id': u.id }, rozet(u),
         h('div', { class: 'satir-ad' }, h('b', { text: u.ad, title: u.ad }),
-          h('small', { text: u.tur === 'tarayici' ? 'Tarayıcı · tüm siteler' : `${u.adres} adres` })),
+          h('small', { text: u.id === 'hepsi' ? 'Tüm siteler ve uygulamalar' : u.tur === 'tarayici' ? 'Tarayıcı · tüm siteler' : `${u.adres} adres` })),
         sw,
-        h('button', { class: 'ikon-dugme kucuk sil', 'aria-label': `${u.ad}: listeden kaldır`, title: 'Listeden kaldır',
-          onclick: () => cagir('uyg_kaldir', u.id) }, svg('x')));
+        u.id === 'hepsi' ? h('span', { class: 'ikon-dugme kucuk' })  // sabit satır: kaldırma düğmesi yok, hizayı korur
+          : h('button', { class: 'ikon-dugme kucuk sil', 'aria-label': `${u.ad}: listeden kaldır`, title: 'Listeden kaldır',
+            onclick: () => cagir('uyg_kaldir', u.id) }, svg('x')));
     }));
     if (!S.uygulamalar.length) ul.append(h('li', { class: 'bos', text: 'Liste boş. “Ekle” ile uygulama ekle.' }));
   }

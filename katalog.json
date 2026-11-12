@@ -4,11 +4,29 @@
       "id": "discord",
       "ad": "Discord",
       "tur": "alan",
-      "bul": ["%LOCALAPPDATA%\\Discord"],
-      "simge": ["%LOCALAPPDATA%\\Discord\\app-*\\Discord.exe"],
-      "alanlar": ["discord.com", "discord.gg", "discord.media", "discordapp.com", "discordapp.net", "discordsays.com",
-                  "discordactivities.com", "discord-activities.com", "discordpartygames.com", "discordstatus.com",
-                  "dis.gd", "discord.dev", "discord.new", "discord.gift", "daveprotocol.com"],
+      "bul": [
+        "%LOCALAPPDATA%\\Discord"
+      ],
+      "simge": [
+        "%LOCALAPPDATA%\\Discord\\app-*\\Discord.exe"
+      ],
+      "alanlar": [
+        "discord.com",
+        "discord.gg",
+        "discord.media",
+        "discordapp.com",
+        "discordapp.net",
+        "discordsays.com",
+        "discordactivities.com",
+        "discord-activities.com",
+        "discordpartygames.com",
+        "discordstatus.com",
+        "dis.gd",
+        "discord.dev",
+        "discord.new",
+        "discord.gift",
+        "daveprotocol.com"
+      ],
       "kaynak": "https://github.com/Delitefully/DiscordLists/blob/master/domains.md",
       "not": "Topluluk listesi; eksik olabilir."
     },
@@ -16,9 +34,17 @@
       "id": "roblox",
       "ad": "Roblox",
       "tur": "alan",
-      "bul": ["%LOCALAPPDATA%\\Roblox\\Versions"],
-      "simge": ["%LOCALAPPDATA%\\Roblox\\Versions\\*\\RobloxPlayerBeta.exe"],
-      "alanlar": ["roblox.com", "rbxcdn.com", "arkoselabs.com"],
+      "bul": [
+        "%LOCALAPPDATA%\\Roblox\\Versions"
+      ],
+      "simge": [
+        "%LOCALAPPDATA%\\Roblox\\Versions\\*\\RobloxPlayerBeta.exe"
+      ],
+      "alanlar": [
+        "roblox.com",
+        "rbxcdn.com",
+        "arkoselabs.com"
+      ],
       "kaynak": "https://en.help.roblox.com/hc/en-us/articles/115005744663",
       "not": "Resmî ama eski makale; makaledeki alt alan adları yerine üst alan adları kullanıldı."
     },
@@ -26,12 +52,16 @@
       "id": "chrome",
       "ad": "Google Chrome",
       "tur": "tarayici",
-      "bul": ["%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
-              "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe",
-              "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"],
-      "simge": ["%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
-                "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe",
-                "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"],
+      "bul": [
+        "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+        "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe",
+        "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"
+      ],
+      "simge": [
+        "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe",
+        "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe",
+        "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"
+      ],
       "kaynak": "https://github.com/ValdikSS/GoodbyeDPI",
       "not": "Tarayıcı her siteye gider; açıkken liste kullanılmaz, tüm sitelere uygulanır."
     },
@@ -40,12 +70,24 @@
       "ad": "Microsoft Edge",
       "tur": "tarayici",
       "varsayilan_acik": false,
-      "bul": ["%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe",
-              "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe"],
-      "simge": ["%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe",
-                "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe"],
+      "bul": [
+        "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe",
+        "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe"
+      ],
+      "simge": [
+        "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe",
+        "%ProgramFiles%\\Microsoft\\Edge\\Application\\msedge.exe"
+      ],
       "kaynak": "https://github.com/ValdikSS/GoodbyeDPI",
       "not": "Tarayıcı her siteye gider; açıkken liste kullanılmaz, tüm sitelere uygulanır."
+    },
+    {
+      "id": "hepsi",
+      "ad": "Her yerde",
+      "tur": "tarayici",
+      "bul": [],
+      "not": "Açıkken liste kullanılmaz; tüm sitelere ve uygulamalara uygulanır. Listeden kaldırılamaz.",
+      "simge": []
     }
   ],
   "dns": [
@@ -53,8 +95,10 @@
       "id": "yandex",
       "ad": "Yandex",
       "aciklama": "Önerilen — şu an çalışan ayar",
-      "v4": "77.88.8.8", "v4_port": 1253,
-      "v6": "2a02:6b8::feed:0ff", "v6_port": 1253,
+      "v4": "77.88.8.8",
+      "v4_port": 1253,
+      "v6": "2a02:6b8::feed:0ff",
+      "v6_port": 1253,
       "dogrulama": "IPv4: port 1253 Yandex sayfasında yok; GoodbyeDPI README'den, bu PC'den nslookup cevap verdi. IPv6: bugünkü çalışan komutta var; bu PC'de IPv6 bağlantısı olmadığı için denenemedi (2026-11-11, nslookup ve ping -6 cevapsız).",
       "kaynak": "https://github.com/ValdikSS/GoodbyeDPI"
     },
@@ -62,8 +106,10 @@
       "id": "yandex-guvenli",
       "ad": "Yandex Güvenli",
       "aciklama": "Zararlı siteleri de engeller",
-      "v4": "77.88.8.88", "v4_port": 1253,
-      "v6": "2a02:6b8::feed:bad", "v6_port": 1253,
+      "v4": "77.88.8.88",
+      "v4_port": 1253,
+      "v6": "2a02:6b8::feed:bad",
+      "v6_port": 1253,
       "dogrulama": "IPv4: bu PC'den nslookup cevap verdi. IPv6 denenemedi (bu PC'de IPv6 bağlantısı yok).",
       "kaynak": "https://dns.yandex.com/"
     },
@@ -71,8 +117,10 @@
       "id": "adguard",
       "ad": "AdGuard",
       "aciklama": "Reklamları ve izleyicileri de engeller",
-      "v4": "94.140.14.14", "v4_port": 5353,
-      "v6": "2a10:50c0::ad1:ff", "v6_port": 5353,
+      "v4": "94.140.14.14",
+      "v4_port": 5353,
+      "v6": "2a10:50c0::ad1:ff",
+      "v6_port": 5353,
       "dogrulama": "Port 5353 AdGuard tarafından belgeli; IPv4 bu PC'den nslookup cevap verdi. IPv6 denenemedi (bu PC'de IPv6 bağlantısı yok).",
       "kaynak": "https://adguard-dns.io/kb/general/dns-providers/"
     },
@@ -80,8 +128,10 @@
       "id": "quad9",
       "ad": "Quad9",
       "aciklama": "Zararlı siteleri engeller, gizliliğe önem verir",
-      "v4": "9.9.9.9", "v4_port": 9953,
-      "v6": "2620:fe::fe", "v6_port": 9953,
+      "v4": "9.9.9.9",
+      "v4_port": 9953,
+      "v6": "2620:fe::fe",
+      "v6_port": 9953,
       "dogrulama": "Port 9953 Quad9 tarafından belgeli; IPv4 bu PC'den nslookup cevap verdi. IPv6 denenemedi (bu PC'de IPv6 bağlantısı yok).",
       "kaynak": "https://docs.quad9.net/"
     },
@@ -89,8 +139,10 @@
       "id": "cloudflare",
       "ad": "Cloudflare",
       "aciklama": "Hızlıdır ama bu internette işe yaramayabilir",
-      "v4": "1.1.1.1", "v4_port": 53,
-      "v6": "2606:4700:4700::1111", "v6_port": 53,
+      "v4": "1.1.1.1",
+      "v4_port": 53,
+      "v6": "2606:4700:4700::1111",
+      "v6_port": 53,
       "dogrulama": "Yalnız port 53 belgeli. İnternet sağlayıcısı 53'ü yakalıyorsa etkisiz. IPv6 denenemedi (bu PC'de IPv6 bağlantısı yok).",
       "kaynak": "https://developers.cloudflare.com/1.1.1.1/"
     },
@@ -98,7 +150,8 @@
       "id": "cloudflare-5353",
       "ad": "Cloudflare (deneysel)",
       "aciklama": "Denenmemiş yol; sorun çıkarsa Yandex'e dön",
-      "v4": "1.1.1.1", "v4_port": 5353,
+      "v4": "1.1.1.1",
+      "v4_port": 5353,
       "dogrulama": "Belgesiz; yalnız bu PC'den IPv4 nslookup cevap verdi. IPv6 bayrağı verilmez.",
       "kaynak": "https://developers.cloudflare.com/1.1.1.1/"
     },
@@ -111,9 +164,40 @@
     }
   ],
   "profiller": [
-    {"id": "p1", "ad": "Ayar 1 (önerilen)", "bayraklar": ["-5", "--set-ttl", "5"], "not": "Çalışan ayar: turkey_dnsredir.cmd satır 15."},
-    {"id": "p2", "ad": "Ayar 2 (denenmedi)", "bayraklar": ["--set-ttl", "3"], "not": "Klasördeki Superonline alternatif scriptleri 1 ve 3."},
-    {"id": "p3", "ad": "Ayar 3 (denenmedi)", "bayraklar": ["-5"], "not": "Klasördeki Superonline alternatif scriptleri 2 ve 4."},
-    {"id": "p4", "ad": "Ayar 4 (denenmedi)", "bayraklar": ["-9"], "not": "Klasördeki Superonline alternatif scriptleri 5 ve 6."}
+    {
+      "id": "p1",
+      "ad": "Ayar 1 (önerilen)",
+      "bayraklar": [
+        "-5",
+        "--set-ttl",
+        "5"
+      ],
+      "not": "Çalışan ayar: turkey_dnsredir.cmd satır 15."
+    },
+    {
+      "id": "p2",
+      "ad": "Ayar 2 (denenmedi)",
+      "bayraklar": [
+        "--set-ttl",
+        "3"
+      ],
+      "not": "Klasördeki Superonline alternatif scriptleri 1 ve 3."
+    },
+    {
+      "id": "p3",
+      "ad": "Ayar 3 (denenmedi)",
+      "bayraklar": [
+        "-5"
+      ],
+      "not": "Klasördeki Superonline alternatif scriptleri 2 ve 4."
+    },
+    {
+      "id": "p4",
+      "ad": "Ayar 4 (denenmedi)",
+      "bayraklar": [
+        "-9"
+      ],
+      "not": "Klasördeki Superonline alternatif scriptleri 5 ve 6."
+    }
   ]
 }
