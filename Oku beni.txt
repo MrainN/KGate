@@ -1,18 +1,31 @@
-KGate 1.0.0
+KGate 1.1.0
 
 KGate, Türkiye'de erişimi engellenen sitelere ve uygulamalara (Discord, Roblox gibi)
 bağlanabilmen için bilgisayarında çalışan küçük bir programdır. İçinde GoodbyeDPI adlı
 açık kaynak bir "engel aşma" motoru vardır; KGate onu senin yerine açıp kapatır.
-Kurulum gerekmez, tek dosyadır.
+Sıradan bir program gibi kurulum dosyasıyla kurulur.
+
+
+NASIL KURULUR
+
+1. KGate açıksa önce kapat: saatin yanındaki KGate simgesine sağ tıkla, "Çıkış" de.
+2. KGate-Kurulum-1.1.0.exe dosyasına çift tıkla.
+3. Windows "Bu uygulamanın cihazınızda değişiklik yapmasına izin vermek istiyor musunuz?"
+   diye sorar. "Evet"e bas. KGate, C:\Program Files\KGate klasörüne kurulur.
+4. İstersen masaüstüne kısayol seçeneğini işaretle, "Kur"a bas. Sonunda "KGate'i başlat"
+   işaretliyse KGate kendiliğinden açılır.
+
+Eski sürümü (1.0.0, tek dosya) kullandıysan: kurulumdan sonra eski KGate.exe dosyasını
+silebilirsin. Ayarların korunur. "Windows açılınca başlat" açıksa kurulum onu yeni sürüme
+taşır.
 
 
 NASIL BAŞLATILIR
 
-1. Zip dosyasındaysan önce sağ tıkla, "Tümünü ayıkla" de. Zip'in içinden çalıştırma.
-2. KGate.exe dosyasına çift tıkla.
-3. Windows "Bu uygulamanın cihazınızda değişiklik yapmasına izin vermek istiyor musunuz?"
-   diye sorar. "Evet"e bas. Bu izin gerekli: motor internet trafiğine ancak bu izinle dokunabilir.
-4. Açılan pencerede soldaki büyük yuvarlak düğmeye bas. Turuncu olup "Açık — engeller aşılıyor"
+1. Başlat menüsünde "KGate"e tıkla (ya da masaüstü kısayoluna çift tıkla).
+2. Windows izin sorarsa "Evet"e bas. Bu izin gerekli: motor internet trafiğine ancak bu izinle
+   dokunabilir.
+3. Açılan pencerede soldaki büyük yuvarlak düğmeye bas. Turuncu olup "Açık — engeller aşılıyor"
    yazınca çalışıyor demektir. Kapatmak için aynı düğmeye tekrar bas.
 
 
@@ -37,6 +50,7 @@ Sağ üstteki güneş/ay düğmesi açık ve koyu görünüm arasında geçiş y
 - Pencereyi kapatınca KGate kapanmaz; saatin yanındaki simgede çalışmaya devam eder.
   Simgeye tıklayınca pencere geri gelir. Tamamen kapatmak için simgeye sağ tıkla, "Çıkış" de.
 - İstersen Ayarlar > "Windows açılınca başlat" ile bilgisayar açılınca kendiliğinden başlar.
+  Bu seçenek yalnız kurulu sürümde (C:\Program Files\KGate) çalışır.
 
 
 ANTİVİRÜS UYARISI
@@ -58,10 +72,13 @@ sayfa isteği gönderir ve sonucu kaydetmez. Seçtiğin DNS sağlayıcısı
 
 NASIL KALDIRILIR
 
-1. Saatin yanındaki KGate simgesine sağ tıkla, "Çıkış" de.
-2. Ayarlarda "Windows açılınca başlat" açıksa önce onu kapat.
-3. KGate.exe dosyasını sil.
-4. Ayarlar C:\ProgramData\KGate klasöründedir; tamamen temizlemek için o klasörü de silebilirsin.
+1. Windows Ayarlar > Uygulamalar > Yüklü uygulamalar bölümünde "KGate"i bul.
+2. Yanındaki "..." düğmesine bas, "Kaldır" de. Windows izin sorarsa "Evet"e bas.
+
+Kaldırıcı açık KGate'i ve motoru kapatır, "Windows açılınca başlat" görevini siler,
+C:\Program Files\KGate ve C:\ProgramData\KGate (ayarlar, motor) klasörlerini temizler.
+Pencerenin görünüm verisi C:\Users\<kullanıcı adın>\AppData\Local\KGate klasöründe kalır;
+istersen o klasörü elle silebilirsin.
 
 
 GEREKSİNİM

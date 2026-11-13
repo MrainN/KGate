@@ -250,14 +250,14 @@ with tempfile.TemporaryDirectory() as d:
     once = (c._sddl(hedef), c._sddl(os.path.join(hedef, "h.txt")))
     assert once[0] and once[1]
 
-    # Kök korumalı bulundu (guvenilir): webview ve exe kopyası kalır, içine bakılmaz.
+    # Kök korumalı bulundu (guvenilir): webview kalır, içine bakılmaz; 1.0.0'ın exe kopyası artık silinir.
     assert agac(kok, hedef)
     silinen = c.agac_temizle(kok, guvenilir=True)
-    assert sorted(os.listdir(kok)) == ["KGate.exe", "ayarlar.json", "blacklist.txt", "calisan.txt",
+    assert sorted(os.listdir(kok)) == ["ayarlar.json", "blacklist.txt", "calisan.txt",
                                        "motor", "simgeler", "webview"], os.listdir(kok)
     assert sorted(os.listdir(os.path.join(kok, "motor"))) == sorted(c.MOTOR_DOSYALARI)
     assert os.listdir(os.path.join(kok, "simgeler")) == ["a.png"]
-    for beklenen in ("j", "gorev.xml", "x.dll", "yabanci", os.path.join("motor", "version.dll"),
+    for beklenen in ("j", "gorev.xml", "x.dll", "yabanci", "KGate.exe", os.path.join("motor", "version.dll"),
                      os.path.join("motor", "alt"), os.path.join("motor", "j"), os.path.join("simgeler", "j.png")):
         assert beklenen in silinen, (beklenen, silinen)
     assert os.path.isfile(os.path.join(hedef, "h.txt"))
@@ -452,7 +452,131 @@ if socket_ok:
 else:
     print("ağ yok: gerçek bağlantı testi atlandı")
 
-# 23. Sürüm tek yerde; paylaşım notunda ve değişiklik günlüğünde aynı.
+# 23. Korumalı konum (otomatik başlatma görevi yalnız yöneticilerin değiştirebildiği exe'yi gösterir).
+# Gerçek ACL: kullanıcının geçici klasörü korumalı değil.
+with tempfile.TemporaryDirectory() as d:
+    uyg = os.path.join(d, "KGate")
+    exe = os.path.join(uyg, "KGate.exe")
+    yaz(exe)
+    yaz(os.path.join(uyg, "_internal", "python313.dll"))
+    assert c.korumali_konum_mu(exe) is False
+    assert c.korumali_konum_mu(os.path.join(uyg, "yok.exe")) is False
+    assert c.korumali_konum_mu(r"\\sunucu\pay\KGate.exe") is False
+
+    # Sahte ACL: kök (C:\) gerçek SDDL'i, diğer her şey Program Files altındaki gibi (bu PC'den alındı).
+    TI = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
+    KOK_SDDL = (f"O:{TI}D:PAI(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)(A;OICIIO;SDGXGWGR;;;AU)"
+                "(A;;LC;;;AU)(A;;0x1000a1;;;S-1-15-3-65536-1)")
+    PF_SDDL = (f"O:BAD:AI(A;ID;FA;;;{TI})(A;CIIOID;GA;;;{TI})(A;ID;FA;;;SY)(A;OICIIOID;GA;;;SY)(A;ID;FA;;;BA)"
+               "(A;OICIIOID;GA;;;BA)(A;ID;0x1200a9;;;BU)(A;OICIIOID;GXGR;;;BU)(A;OICIIOID;GA;;;CO)(A;ID;0x1200a9;;;AC)")
+    MASAUSTU = "O:S-1-5-21-1-2-3-1000D:AI(A;OICI;0x1301bf;;;BU)(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)"
+    gercek_sddl = c._sddl
+
+    def sahte(ozel=None):
+        def f(yol):
+            for parca, sddl in (ozel or {}).items():
+                if os.path.normcase(yol).endswith(os.path.normcase(parca)):
+                    return sddl
+            return KOK_SDDL if os.path.dirname(yol) == yol else PF_SDDL
+        return f
+    try:
+        c._sddl = sahte()
+        assert c.korumali_konum_mu(exe) is True  # C:\'deki "yeni klasör açma" (LC) ve IO satırları sayılmaz
+        for parca, sddl, neden in (
+                ("python313.dll", MASAUSTU, "_internal içindeki DLL'i Users değiştirebilir"),
+                ("_internal", PF_SDDL + "(A;;0x2;;;AU)", "_internal'a dosya eklenebilir"),
+                ("KGate.exe", PF_SDDL.replace("O:BA", "O:S-1-5-21-1-2-3-1000"), "sahibi sıradan kullanıcı"),
+                (os.path.basename(d), PF_SDDL + "(A;;DT;;;BU)", "üst klasörde alt öğe silinebilir (yeniden adlandırma)"),
+                (os.path.basename(d), PF_SDDL + "(A;;0x10000;;;S-1-5-21-1-2-3-1000)", "üst klasör silinebilir"),
+                (os.path.basename(d), PF_SDDL + "(A;;WD;;;BU)", "üst klasörün izni değiştirilebilir"),
+                ("KGate.exe", "O:BAD:NO_ACCESS_CONTROL", "DACL yok: herkese tam"),
+                ("KGate.exe", PF_SDDL + "(XA;;FA;;;WD;(x))", "koşullu izin satırı"),
+                ("KGate.exe", PF_SDDL + "(A;;ZZ;;;BU)", "tanınmayan hak kodu"),
+                ("KGate.exe", "", "izin okunamadı")):
+            c._sddl = sahte({parca: sddl})
+            assert c.korumali_konum_mu(exe) is False, neden
+        c._sddl = sahte({"KGate.exe": PF_SDDL + "(D;;FA;;;BU)(A;;FR;;;BU)"})
+        assert c.korumali_konum_mu(exe) is True  # yalnız okuma ve deny satırı sorun değil
+        c._sddl = sahte({"KGate.exe": PF_SDDL + "(A;;FRFR;;;BU)"})
+        assert c.korumali_konum_mu(exe) is True  # haklar OR ile birleşir; toplansaydı yazma biti (0x2) oluşurdu
+        c._sddl = sahte()
+        if junction(os.path.join(uyg, "_internal", "j"), d):
+            assert c.korumali_konum_mu(exe) is False  # uygulama ağacında bağlantı
+    finally:
+        c._sddl = gercek_sddl
+
+# 24. Görev okuma, otomatik_durum ve 1.0.0 yükseltmesi (görev gerçekten kurulmaz/silinmez).
+pyw, arg = c.otomatik_komut()
+assert c.gorev_oku(c.gorev_xml(r"C:\Program Files\KGate\KGate.exe", "--tray", "PC\\Ayşe")) == \
+    (r"C:\Program Files\KGate\KGate.exe", "--tray")
+assert c.gorev_oku(c.gorev_xml(r'"C:\a & b\K.exe"', "--tray", "x")) == (r"C:\a & b\K.exe", "--tray")
+iki = c.gorev_xml("a.exe", "", "x").replace("</Exec>", "</Exec><Exec><Command>b.exe</Command></Exec>")
+assert c.gorev_oku(iki) is None and c.gorev_oku("bozuk <xml") is None and c.gorev_oku("") is None
+# Gerçek "schtasks /Query /TN KGate /XML" çıktısının biçimi (bu PC'den, kişisel SID/ad değiştirildi): bildirim UTF-16
+# der ama baytlar OEM kod sayfasında (Türkçe Windows'ta cp857), satır sonları \r\r\n, UserId Türkçe harfli.
+GERCEK_XML = "\r\r\n".join((
+    '<?xml version="1.0" encoding="UTF-16"?>',
+    '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">',
+    '  <RegistrationInfo>', '    <URI>\\KGate</URI>', '  </RegistrationInfo>',
+    '  <Principals>', '    <Principal id="Author">', '      <UserId>S-1-5-21-1-2-3-1000</UserId>',
+    '      <LogonType>InteractiveToken</LogonType>', '      <RunLevel>HighestAvailable</RunLevel>',
+    '    </Principal>', '  </Principals>',
+    '  <Settings>', '    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>', '  </Settings>',
+    '  <Triggers>', '    <LogonTrigger>', '      <UserId>PC\\Kullanıcı</UserId>', '    </LogonTrigger>', '  </Triggers>',
+    '  <Actions Context="Author">', '    <Exec>', '      <Command>C:\\ProgramData\\KGate\\KGate.exe</Command>',
+    '      <Arguments>--tray</Arguments>', '    </Exec>', '  </Actions>', '</Task>'))
+assert c.gorev_oku(GERCEK_XML.encode("cp857").decode("cp857")) == (r"C:\ProgramData\KGate\KGate.exe", "--tray")
+gercek = (c.gorev_hedefi, c.otomatik_ayarla, c._calistir, c.DONMUS, c.korumali_konum_mu)
+ESKI = os.path.join(c.VERI, "KGate.exe")
+try:
+    # gorev_hedefi: görev yok = None; var ve okunuyor = (komut, arg); var ama çözümlenemiyor = ("", "").
+    from types import SimpleNamespace as NS
+    for kod, cikti, beklenen in ((1, b"", None),
+                                 (0, GERCEK_XML.encode("oem", "replace"), (ESKI, "--tray")),
+                                 (0, b"ERROR: bozuk", ("", ""))):
+        c._calistir = lambda *a, k=kod, o=cikti: NS(returncode=k, stdout=o)
+        assert c.gorev_hedefi() == beklenen, (kod, cikti[:20])
+    c._calistir = gercek[2]
+
+    for hedef, beklenen in (((pyw, arg), True), ((pyw[0].swapcase() + pyw[1:], arg), True), (('"%s"' % pyw, arg), True),
+                            ((ESKI, "--tray"), False),                       # 1.0.0 kopyası
+                            ((pyw, ""), False), ((pyw + ".yok", arg), False), (None, False)):
+        c.gorev_hedefi = lambda h=hedef: c.gorev_oku(c.gorev_xml(*h, "x")) if h else None
+        assert c.otomatik_durum() is beklenen, (hedef, beklenen)
+    c.gorev_hedefi = lambda: ("", "")  # görev var ama çözümlenemiyor
+    assert c.otomatik_durum() is False
+
+    cagri = []
+    for hedef, sonuc, beklenen, beklenen_cagri in (
+            ((ESKI.lower(), "--tray"), True, "tasindi", [True]),
+            ((ESKI, "--tray"), False, "silindi", [True, False]),            # schtasks başarısız
+            ((ESKI, "--tray"), c.MotorHatasi(c.KURULU_DEGIL), "silindi", [True, False]),  # kurulu değil
+            (("", ""), True, "silindi", [False]),  # görev var ama çözümlenemiyor: silinir, yeniden kurulmaz
+            ((pyw, arg), True, None, []), (None, True, None, [])):
+        cagri.clear()
+
+        def ayarla(ac, s=sonuc):
+            cagri.append(ac)
+            if ac and isinstance(s, Exception):
+                raise s
+            return s if ac else True
+        c.gorev_hedefi, c.otomatik_ayarla = (lambda h=hedef: h), ayarla
+        assert c.eski_gorev_tasi(ESKI) == beklenen and cagri == beklenen_cagri, (hedef, cagri)
+
+    # Derlenmiş sürüm korumasız yerdeyse görev kurulmaz, schtasks hiç çağrılmaz, açık Türkçe mesaj.
+    c.otomatik_ayarla = gercek[1]
+    c.DONMUS, c.korumali_konum_mu = True, lambda e: False
+    c._calistir = lambda *a: cagri.append(a)
+    cagri.clear()
+    try:
+        c.otomatik_ayarla(True)
+        raise AssertionError("reddedilmeliydi")
+    except c.MotorHatasi as e:
+        assert str(e) == c.KURULU_DEGIL and "kurulu sürümde" in str(e) and cagri == []
+finally:
+    c.gorev_hedefi, c.otomatik_ayarla, c._calistir, c.DONMUS, c.korumali_konum_mu = gercek
+
+# 25. Sürüm tek yerde; paylaşım notunda ve değişiklik günlüğünde aynı.
 assert re.fullmatch(r"\d+\.\d+\.\d+", c.SURUM)
 for dosya in ("Oku beni.txt", "CHANGELOG.md"):
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), dosya), encoding="utf-8") as f:

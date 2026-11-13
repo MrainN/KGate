@@ -17,12 +17,13 @@ import subprocess
 import sys
 import threading
 import time
+import xml.etree.ElementTree as ET
 from collections import deque
 from xml.sax.saxutils import escape
 
 AD = "KGate"        # ASCII kimlik: exe adı, ProgramData klasörü, görev adı, olay adı
 BASLIK = "KGate"    # ekranda görünen ad
-SURUM = "1.0.0"     # tek sürüm kaynağı: Hakkında, ayarlar alt bilgisi, exe sürüm bilgisi (derle.bat)
+SURUM = "1.1.0"    # tek sürüm kaynağı: Hakkında, ayarlar alt bilgisi, exe sürüm bilgisi (derle.bat)
 
 def yonetici_mi():
     try:
@@ -59,7 +60,7 @@ def uygulama_klasoru():
 
 
 def paket_klasoru():
-    """Uygulamayla gelen dosyaların kökü: derlenmişte geçici açılım klasörü, değilse proje klasörü."""
+    """Uygulamayla gelen dosyaların kökü: derlenmişte (onedir) exe'nin yanındaki _internal, değilse proje klasörü."""
     return sys._MEIPASS if DONMUS else uygulama_klasoru()
 
 
@@ -186,7 +187,8 @@ def _baglanti_denetle(yol):
 
 
 # Uygulamanın veri klasöründe kendisinin oluşturduğu şeyler; geri kalan her şey silinir.
-KOK_DOSYALARI = {"ayarlar.json", "ayarlar.json.bozuk", "blacklist.txt", "calisan.txt", AD + ".exe"}
+# 1.0.0'ın görev için aldığı exe kopyası (KGate.exe) artık listede yok: görev kurulu exe'yi gösterir, kopya silinir.
+KOK_DOSYALARI = {"ayarlar.json", "ayarlar.json.bozuk", "blacklist.txt", "calisan.txt"}
 WEBVIEW = "webview"  # WebView2 verisi (arayuz.py storage_path)
 # icacls ile kurulan korumalı kökün SDDL'i: sahibi BA/SY, devralma kapalı (P), tam olarak bu üç ACE.
 KORUMALI_ACE = {"(A;OICI;FA;;;SY)", "(A;OICI;FA;;;BA)", "(A;OICI;0x1200a9;;;BU)"}
@@ -209,7 +211,7 @@ def _sil(yol, tur):
 
 def agac_temizle(kok, guvenilir=True, kilitle=None):
     """Kökü kendi elimizle, bağlantıları izlemeden gezer. Bağlantıları ve izin listesinde olmayan her şeyi siler.
-    guvenilir=False (kök korumalı bulunmadı): webview verisi ve görev exe kopyası silinir, birden çok adı olan
+    guvenilir=False (kök korumalı bulunmadı): webview verisi silinir, birden çok adı olan
     (hardlink) dosyalar silinir, kalan her klasör/dosya listelenmeden ya da tutulmadan önce kilitle() ile korunur.
     Kökün kendisini çağıran önceden kilitler. Silinenlerin göreli yollarını döner."""
     silinen = []
@@ -245,7 +247,7 @@ def agac_temizle(kok, guvenilir=True, kilitle=None):
                     at(ay, at_tur)
         elif tur == "klasor" and ad == WEBVIEW and guvenilir:
             continue  # açık uçlu yapı; yalnız kök zaten korumalıysa tutulur
-        elif not (tur == "dosya" and ad in KOK_DOSYALARI and (guvenilir or ad != AD + ".exe") and tut(yol)):
+        elif not (tur == "dosya" and ad in KOK_DOSYALARI and tut(yol)):
             at(yol, tur)
     return silinen
 
@@ -307,14 +309,11 @@ def veri_hazirla(kok=None):
     if yonetici:
         _icacls(kok, "/setowner", YONETICILER, "/C", "/Q")
         _icacls(kok, "/inheritance:r", "/grant:r", *KORUMALI_HAKLAR)
+    if yonetici and DONMUS and kok == VERI:
+        eski_gorev_tasi(os.path.join(kok, AD + ".exe"))  # kopya aşağıda silinmeden önce görev ondan ayrılır
     silinen = agac_temizle(kok, guvenilir, _kilitle if yonetici else None)
     for alt in ("motor", "simgeler"):
         os.makedirs(os.path.join(kok, alt), exist_ok=True)  # korumalı kökten devralır
-    if not guvenilir and DONMUS and kok == VERI and otomatik_durum():
-        try:
-            otomatik_komut()  # görev varsa silinen exe kopyasını çalışan exe'den yeniden al
-        except OSError:
-            pass
     return silinen
 
 
@@ -811,17 +810,80 @@ def baskasini_durdur():
 
 # ---------- Windows açılınca başlat ----------
 
+# Görev yükseltilmiş çalışır: gösterdiği exe ve yanındaki dosyalar (onedir: _internal) yalnız bu SID'lerce
+# değiştirilebilmeli. Yol önekine (ör. "C:\Program Files") değil, her öğenin gerçek sahibine ve DACL'ine bakılır.
+GUVENILIR_SID = {"BA", "SY", "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"}  # Yöneticiler, SYSTEM, TrustedInstaller
+SDDL_HAK = {"GA": 0x10000000, "GX": 0x20000000, "GW": 0x40000000, "GR": 0x80000000, "SD": 0x10000, "RC": 0x20000,
+            "WD": 0x40000, "WO": 0x80000, "FA": 0x1F01FF, "FR": 0x120089, "FW": 0x120116, "FX": 0x1200A0,
+            "CC": 0x1, "DC": 0x2, "LC": 0x4, "SW": 0x8, "RP": 0x10, "WP": 0x20, "DT": 0x40, "LO": 0x80, "CR": 0x100}
+# Üst klasörlerde: silme/yeniden adlandırma (DELETE, alt öğeyi silme), izin ya da sahip değiştirme, genel yazma.
+# Yeni klasör açma (C:\'de Authenticated Users'ta var) tek başına exe'yi değiştirtmez, sayılmaz.
+UST_YAZMA = 0x10000 | 0x40 | 0x40000 | 0x80000 | 0x10000000 | 0x40000000 | 0x02000000
+# Uygulama klasörü ve altındaki her şeyde ayrıca: dosyaya yazma / yeni dosya ya da klasör ekleme (DLL bırakma).
+YAZMA = UST_YAZMA | 0x2 | 0x4
+KURULU_DEGIL = (f"“Windows açılınca başlat” yalnız kurulu sürümde çalışır. {BASLIK}'i kurulum dosyasıyla "
+                f"({AD}-Kurulum) kur ve Başlat menüsünden aç. Bu kopya yönetici olmayan programların da "
+                "değiştirebildiği bir klasörde.")
+
+
+def _yalniz_yonetici(sddl, tehlikeli):
+    """SDDL'de sahibi güvenilir mi ve güvenilir olmayan hiçbir SID'e 'tehlikeli' haklardan biri verilmemiş mi.
+    Deny satırları yok sayılır (şüphede reddeder), devralınmayan-yalnız (IO) satırlar öğenin kendisine uygulanmaz."""
+    m = re.fullmatch(r"O:(.+?)D:[A-Z]*((?:\([^)]*\))*)", sddl)  # NO_ACCESS_CONTROL (boş DACL) eşleşmez
+    if not m or m.group(1) not in GUVENILIR_SID:
+        return False
+    for ace in re.findall(r"\(([^)]*)\)", m.group(2)):
+        parca = ace.split(";")
+        if len(parca) < 6:
+            return False
+        tur, bayrak, hak, sid = parca[0], parca[1], parca[2], parca[5]
+        if tur == "D" or "IO" in re.findall("..", bayrak) or sid in GUVENILIR_SID:
+            continue
+        if hak.lower().startswith("0x"):
+            maske = int(hak, 16)
+        else:
+            kodlar = re.findall("..", hak)
+            if any(k not in SDDL_HAK for k in kodlar):
+                return False  # tanınmayan hak kodu: yazma hakkı olabilir
+            maske = 0
+            for k in kodlar:
+                maske |= SDDL_HAK[k]  # bit birleşimi (toplam değil): aynı kod iki kez yazılsa da başka bit oluşmaz
+        if maske & tehlikeli:
+            return False
+    return True
+
+
+def korumali_konum_mu(exe):
+    """exe, klasörü ve altındaki her şey ile bütün üst klasörler yalnız Yöneticiler/SYSTEM/TrustedInstaller
+    tarafından değiştirilebiliyor mu. Bağlantı (junction/symlink), ağ yolu ya da okunamayan izin: False."""
+    exe = os.path.abspath(exe)
+    if exe.startswith("\\\\") or not os.path.isfile(exe):
+        return False
+    kok = os.path.dirname(exe)
+    if _baglanti_mi(kok):
+        return False
+    try:
+        for klasor, altlar, dosyalar in os.walk(kok, onerror=lambda e: (_ for _ in ()).throw(e)):
+            for ad in altlar + dosyalar:
+                if _tur(os.path.join(klasor, ad)) == "bag":
+                    return False  # içine girilmeden önce: hedefi yazılabilir bir yer olabilir
+            if not all(_yalniz_yonetici(_sddl(y), YAZMA) for y in [klasor] + [os.path.join(klasor, d) for d in dosyalar]):
+                return False
+    except OSError:
+        return False  # okunamayan öğe: şüphede korumasız
+    ust = os.path.dirname(kok)
+    while True:
+        if _baglanti_mi(ust) or not _yalniz_yonetici(_sddl(ust), UST_YAZMA):
+            return False
+        if os.path.dirname(ust) == ust:
+            return True
+        ust = os.path.dirname(ust)
+
+
 def otomatik_komut():
     if DONMUS:
-        # Görev exe'yi yükseltilmiş çalıştırır. Masaüstü gibi kullanıcının yazabildiği bir yerdeki exe'yi
-        # gösterirse o dosya değiştirilip yönetici haklarıyla çalıştırılabilirdi; bu yüzden korumalı
-        # klasöre kopya alınır ve görev kopyayı gösterir. (Kopya yalnız bu anahtar açılırken yenilenir.)
-        hedef = os.path.join(VERI, AD + ".exe")
-        if not (os.path.exists(hedef) and _sha256(hedef) == _sha256(sys.executable)):
-            os.makedirs(VERI, exist_ok=True)
-            shutil.copyfile(sys.executable, hedef + ".yeni")
-            os.replace(hedef + ".yeni", hedef)
-        return hedef, "--tray"
+        # Görev kurulu exe'yi gösterir (1.0.0'daki ProgramData kopyası yok). Korumalı yerde olduğu otomatik_ayarla'da denetlenir.
+        return sys.executable, "--tray"
     pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
     betik = os.path.join(uygulama_klasoru(), "arayuz.py")
     return (pyw if os.path.exists(pyw) else sys.executable), subprocess.list2cmdline([betik, "--tray"])
@@ -846,20 +908,75 @@ def gorev_xml(komut, argumanlar, kullanici):
 """
 
 
+def gorev_oku(metin):
+    """schtasks /Query /XML çıktısından (komut, argümanlar); tek bir Exec yoksa None."""
+    metin = re.sub(r"^\s*<\?xml[^>]*\?>", "", metin)  # bildirim "UTF-16" der ama çıktı OEM kod sayfasında gelir
+    try:
+        kok = ET.fromstring(metin)
+    except ET.ParseError:
+        return None
+    ns = {"t": "http://schemas.microsoft.com/windows/2004/02/mit/task"}
+    eylemler = kok.findall("t:Actions/*", ns)
+    if len(eylemler) != 1 or eylemler[0].tag != "{%s}Exec" % ns["t"]:
+        return None
+    return ((eylemler[0].findtext("t:Command", "", ns) or "").strip().strip('"'),
+            (eylemler[0].findtext("t:Arguments", "", ns) or "").strip())
+
+
+def gorev_hedefi():
+    """Kurulu KGate görevinin (komut, argümanlar); görev yoksa None, var ama çözümlenemiyorsa ("", "")."""
+    s = _calistir("schtasks", "/Query", "/TN", AD, "/XML")
+    if s.returncode != 0:
+        return None
+    return gorev_oku(s.stdout.decode("oem", "replace")) or ("", "")
+
+
+def _ayni_yol(a, b):
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
 def otomatik_durum():
-    return _calistir("schtasks", "/Query", "/TN", AD).returncode == 0
+    """Görev var ve tam olarak bu exe'yi (--tray ile) gösteriyor ve exe yerinde mi. Yalnız görevin varlığı yetmez:
+    1.0.0'dan kalan ya da başka bir yolu gösteren görev "kapalı" sayılır; anahtar açılınca görev bu exe'ye kurulur."""
+    hedef = gorev_hedefi()
+    if not hedef or not hedef[0]:
+        return False
+    komut, argumanlar = otomatik_komut()
+    return _ayni_yol(hedef[0], komut) and hedef[1] == argumanlar and os.path.isfile(hedef[0])
+
+
+def eski_gorev_tasi(eski):
+    """1.0.0'dan yükseltme: görev ProgramData'daki eski exe kopyasını gösteriyorsa çalışan (kurulu) exe'ye yeniden
+    kurulur; çalışan exe korumalı yerde değilse ya da kurulamazsa görev silinir. Kopyayı sonra agac_temizle siler.
+    Görev var ama çözümlenemiyorsa da silinir: eski kopyayı gösteriyor olabilir ve kopya birazdan silinir.
+    Dönüş: None (görev yok ya da eski kopyayı göstermiyor), "tasindi" ya da "silindi"."""
+    hedef = gorev_hedefi()
+    if not hedef:
+        return None
+    if not hedef[0]:
+        otomatik_ayarla(False)
+        return "silindi"
+    if not _ayni_yol(hedef[0], eski):
+        return None
+    try:
+        if otomatik_ayarla(True):
+            return "tasindi"
+    except (MotorHatasi, OSError):
+        pass
+    otomatik_ayarla(False)  # silinecek bir dosyayı gösteren yükseltilmiş görev bırakılmaz
+    return "silindi"
 
 
 def otomatik_ayarla(ac):
     if not ac:
         return _calistir("schtasks", "/Delete", "/TN", AD, "/F").returncode == 0
+    komut, argumanlar = otomatik_komut()
+    if DONMUS and not korumali_konum_mu(komut):
+        raise MotorHatasi(KURULU_DEGIL)  # yükseltilmiş görev, yönetici olmayanın değiştirebildiği exe'yi göstermez
     kullanici = f'{os.environ.get("USERDOMAIN", "")}\\{os.environ.get("USERNAME", "")}'
     os.makedirs(VERI, exist_ok=True)
     yol = os.path.join(VERI, "gorev.xml")
-    try:
-        metin = gorev_xml(*otomatik_komut(), kullanici)
-    except OSError:
-        return False  # korumalı klasöre exe kopyalanamadı: görev kurulmaz
+    metin = gorev_xml(komut, argumanlar, kullanici)
     with open(yol, "w", encoding="utf-16") as f:
         f.write(metin)
     try:

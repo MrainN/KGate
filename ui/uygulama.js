@@ -177,6 +177,7 @@ function nabizAt() {
 }
 
 function rozet(u) {
+  if (u.id === 'hepsi') return h('span', { class: 'rozet harf', 'aria-hidden': 'true' }, svg('dunya'));  // "Her yerde": dünya simgesi
   return u.simge ? h('img', { class: 'rozet', src: u.simge, alt: '' })
     : h('span', { class: 'rozet harf', 'aria-hidden': 'true', text: (u.ad || '?').slice(0, 1).toLocaleUpperCase('tr') });
 }

@@ -1,6 +1,6 @@
 # KGate
 
-Türkiye'de erişimi engellenen sitelere ve uygulamalara (Discord, Roblox gibi) bağlanabilmek için tek pencerelik bir Windows uygulaması. İçinde açık kaynak [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) motoru vardır; KGate onu senin yerine doğru ayarlarla açıp kapatır. Kurulum yok, tek dosya.
+Türkiye'de erişimi engellenen sitelere ve uygulamalara (Discord, Roblox gibi) bağlanabilmek için tek pencerelik bir Windows uygulaması. İçinde açık kaynak [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) motoru vardır; KGate onu senin yerine doğru ayarlarla açıp kapatır. Sıradan bir program gibi kurulum dosyasıyla kurulur.
 
 *English summary below.*
 
@@ -24,12 +24,12 @@ Türkiye'de erişimi engellenen sitelere ve uygulamalara (Discord, Roblox gibi) 
 
 ## İndir
 
-Hazır dosyayı bu deponun **Releases** bölümünden indir: `KGate-<sürüm>.zip`. İçinde `KGate\KGate.exe` ve `KGate\Oku beni.txt` vardır.
+Kurulum dosyasını bu deponun **Releases** bölümünden indir: `KGate-Kurulum-<sürüm>.exe`.
 
 ## Kullanım
 
-1. Zip'e sağ tıkla, "Tümünü ayıkla" de. Zip'in içinden çalıştırma.
-2. `KGate.exe`'ye çift tıkla. Windows izin isterse **Evet**'e bas.
+1. KGate açıksa tepsiden Çıkış de. `KGate-Kurulum-<sürüm>.exe`'ye çift tıkla, Windows izin isterse **Evet**'e bas ve kur (`C:\Program Files\KGate`).
+2. Başlat menüsünden **KGate**'i aç. Windows izin isterse **Evet**'e bas.
 3. Soldaki büyük düğmeye bas. Turuncu olup "Açık — engeller aşılıyor" yazınca çalışıyor demektir.
 4. Açık olan tarayıcıyı ve uygulamaları kapatıp yeniden aç.
 
@@ -50,7 +50,7 @@ Hazır dosyayı bu deponun **Releases** bölümünden indir: `KGate-<sürüm>.zi
 
 **"WebView2 bulunamadı" diyor.** Pencere, Windows'un kendi Microsoft Edge WebView2 bileşeniyle çizilir; Windows 10/11'de genelde hazır gelir. Yoksa Microsoft'un sitesinden "WebView2 Runtime" kurup KGate'i yeniden aç.
 
-**Nasıl kaldırırım?** Tepsideki simgeye sağ tıkla > Çıkış. "Windows açılınca başlat" açıksa önce kapat. `KGate.exe`'yi ve istersen `C:\ProgramData\KGate` klasörünü sil.
+**Nasıl kaldırırım?** Windows Ayarlar > Uygulamalar > Yüklü uygulamalar > KGate > Kaldır. Kaldırıcı KGate'i ve motoru kapatır, "Windows açılınca başlat" görevini, `C:\Program Files\KGate` ve `C:\ProgramData\KGate` klasörlerini siler.
 
 ## Gizlilik
 
@@ -87,11 +87,7 @@ Gerekenler: 64 bit Windows, Python 3.13 (3.13.16 ile denendi), PowerShell.
 derle.bat
 ```
 
-`derle.bat`, kişisel yolların exe'ye girmemesi için her şeyi `C:\gdpi-build` içinde derler (kendi sanal ortamını kurar; pywebview, pystray, Pillow, PyInstaller). Çıktılar:
-
-- `dist\KGate.exe`
-- `dist\KGate-<sürüm>.zip` (yayın paketi: `KGate\KGate.exe` + `KGate\Oku beni.txt`)
-- Masaüstünde `KGate\` klasörü ve `KGate.zip`
+`derle.bat`, kişisel yolların exe'ye girmemesi için her şeyi `C:\gdpi-build` içinde derler (kendi sanal ortamını kurar; pywebview, pystray, Pillow, PyInstaller). Kurulum dosyası için [Inno Setup 6](https://jrsoftware.org/isinfo.php) gerekir (`winget install JRSoftware.InnoSetup`). Çıktı: `dist\KGate-Kurulum-<sürüm>.exe` (PyInstaller onedir + Inno Setup).
 
 Testler: `.venv\Scripts\python test_cekirdek.py` (yönetici izni gerekmez; bir test internet varsa gerçek bir HTTPS bağlantısı dener, yoksa atlar). Geliştirme kipi: `.venv\Scripts\python arayuz.py --yonetici-yok` (yönetici izni istemez, ayrı veri klasörü kullanır; motor bu kipte başlayamaz).
 
@@ -114,9 +110,9 @@ KGate olduğu gibi, hiçbir garanti olmadan sunulur. Kullanan herkes, bulunduğu
 
 ## English
 
-KGate is a small Windows app for reaching sites and apps that are blocked in Turkey (for example Discord and Roblox). It bundles the open-source [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) engine unmodified and starts/stops it with the right flags from a single window and a tray icon. No installer; one file. The interface is in Turkish.
+KGate is a small Windows app for reaching sites and apps that are blocked in Turkey (for example Discord and Roblox). It bundles the open-source [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) engine unmodified and starts/stops it with the right flags from a single window and a tray icon. Installed with a regular setup program. The interface is in Turkish.
 
-**Download:** get `KGate-<version>.zip` from this repository's **Releases** page, extract it, double-click `KGate.exe`, answer **Yes** to the administrator prompt and press the big button.
+**Download:** get `KGate-Kurulum-<version>.exe` from this repository's **Releases** page, run it (it installs to `C:\Program Files\KGate`), open KGate from the Start menu, answer **Yes** to the administrator prompt and press the big button. Uninstall from Windows Settings > Apps.
 
 **Features:** app list ("Her yerde" = everywhere, browsers, or only Discord/Roblox domains), DNS provider choice, four engine presets (Ayar 1–4), **"En iyi ayarı bul"** (tries the presets one by one and keeps the first that works) and **"Bağlantıyı sına"** (checks whether sites open with the current settings).
 
@@ -126,7 +122,7 @@ KGate is a small Windows app for reaching sites and apps that are blocked in Tur
 
 **Security:** working files live in `C:\ProgramData\KGate`, re-locked on every start (Administrators/SYSTEM full, Users read-only); junctions/symlinks are refused; engine files are hash-checked before each start; the engine command line is built only from a fixed flag list and validated values; no shell is used. Not protected against malware that already has administrator rights. The exe, `goodbyedpi.exe` and `WinDivert.dll` are unsigned (the WinDivert driver is signed). Details: [OKUBENI.md](OKUBENI.md) (Turkish).
 
-**Build from source:** Python 3.13 on 64-bit Windows, run `derle.bat`; it builds in `C:\gdpi-build` so no personal paths end up in the exe. Tests: `.venv\Scripts\python test_cekirdek.py`.
+**Build from source:** Python 3.13 on 64-bit Windows, plus Inno Setup 6, run `derle.bat`; it builds in `C:\gdpi-build` so no personal paths end up in the exe. Tests: `.venv\Scripts\python test_cekirdek.py`.
 
 **Licences:** KGate source code is MIT ([LICENSE](LICENSE)). GoodbyeDPI (Apache-2.0) and WinDivert (LGPLv3) are third-party and bundled unmodified; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 

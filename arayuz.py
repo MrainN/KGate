@@ -528,9 +528,16 @@ class Uygulama:
             return self.durum()
 
     def otomatik(self, ac):
-        if not c.otomatik_ayarla(bool(ac)):
+        metin = "Windows açılış ayarı değiştirilemedi. Uygulama yönetici izniyle mi açık?"
+        try:
+            tamam = c.otomatik_ayarla(bool(ac))
+        except c.MotorHatasi as e:  # kurulu olmayan (korumasız klasördeki) kopya: görev kurulmaz
+            tamam, metin = False, str(e)
+        except OSError:  # ör. görev dosyası yazılamadı; hata JS köprüsüne ulaşmasın
+            tamam, metin = False, "Windows açılış ayarı değiştirilemedi: görev dosyası yazılamadı. Uygulamayı yeniden açıp tekrar dene."
+        if not tamam:
             with self.kilit:
-                self.hata = {"metin": "Windows açılış ayarı değiştirilemedi. Uygulama yönetici izniyle mi açık?", "cikti": ""}
+                self.hata = {"metin": metin, "cikti": ""}
         self.otomatik_acik = c.otomatik_durum()
         return self.durum()
 
@@ -721,7 +728,10 @@ def main():
     if not c.GELISTIRME and not yonetici_mi():
         yukselt()
         return
-    if not webview2_var():
+    # Kurulum programı (yönetici izniyle) dosyaları kopyaladıktan sonra çağırır: pencere açmadan yalnız veri klasörünü
+    # hazırlar; 1.0.0'ın ProgramData'daki exe kopyasını gösteren görev varsa bu exe'ye taşınır, kopya silinir.
+    gorev_tasi = "--gorev-tasi" in sys.argv
+    if not gorev_tasi and not webview2_var():
         mesaj(f"{c.BASLIK} penceresini çizmek için Windows'un “Microsoft Edge WebView2” bileşeni gerekiyor, "
               "bu bilgisayarda bulunamadı.\n\nMicrosoft'un sitesinden “WebView2 Runtime” indirip kur, "
               f"sonra {c.BASLIK}'i yeniden aç.")
@@ -735,6 +745,8 @@ def main():
         c.veri_hazirla()
     except (c.MotorHatasi, OSError) as e:
         mesaj(str(e))
+        return
+    if gorev_tasi:
         return
     try:
         Uygulama(olay, tepside="--tray" in sys.argv).calistir()
