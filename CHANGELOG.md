@@ -1,5 +1,12 @@
 # Değişiklik günlüğü
 
+## 1.2.0
+
+- "En iyi ayarı bul" artık DNS'i de dener: seçili DNS hiçbir ayarla çalışmazsa Yandex, Quad9 ve Cloudflare sırayla, her biri Ayar 1-4 ile denenir; ilk çalışan çift seçilir.
+- İsteğe bağlı hız turu (Ayarlar'da "Hızı da ölç" anahtarı; her açılışta kapalı, kaydedilmez; kapalıyken arama 1.1.0 kadar hızlı, adres başına tek deneme): çalışan ayar bulununca bu üç DNS aynı ayarla ölçülür (adres başına iki deneme, kısası; toplam). Başka bir DNS'e yalnız en az %20 ve 30 ms daha hızlıysa geçilir; bir adres bile açılmayan DNS seçilmez. Sonuç yazısı seçilen ayarı, DNS'i ve ölçülen süreleri söyler.
+- Kullanıcının seçtiği AdGuard, Yandex Güvenli, Cloudflare (deneysel) ya da "Yönlendirme yok" çalışıyorsa korunur; hız modunda da hız turu yapılmaz. Katalogda yeni alan: `otomatik_secilebilir`.
+- İptal, hata, motor açılamadı ve "hiçbiri" sonuçlarında profil, DNS ve açık/kapalı durumu birlikte geri gelir. Aramanın değiştirdiği DNS tepsi menüsünde ve ayarlarda görünür.
+
 ## 1.1.0
 
 - Tek exe yerine kurulum dosyası (`KGate-Kurulum-1.1.0.exe`): `C:\Program Files\KGate` klasörüne kurulur, Başlat menüsü kısayolu, isteğe bağlı masaüstü kısayolu ve Windows'un "Yüklü uygulamalar" listesinden kaldırma.

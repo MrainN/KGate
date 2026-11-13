@@ -228,7 +228,7 @@ input[type="radio"]:checked { box-shadow: inset 0 0 0 2px var(--vurgu), inset 0 
 .profil:has(input:checked) small { color: var(--vurgu-yazi); }
 .profil:has(input:focus-visible) { outline: 2px solid var(--vurgu); outline-offset: 2px; }
 .profiller { transition: opacity .2s; }
-.profiller.kilitli { opacity: .55; pointer-events: none; }
+.profiller.kilitli, .anahtar-satir.kilitli { opacity: .55; pointer-events: none; }
 .dugme:disabled { opacity: .6; cursor: default; transform: none; }
 .birincil:disabled:hover { background: var(--turuncu); }
 #test-bul:disabled { opacity: 1; cursor: progress; }  /* arama sürerken düğme soluk değil; ilerleme altta */
@@ -236,6 +236,7 @@ input[type="radio"]:checked { box-shadow: inset 0 0 0 2px var(--vurgu), inset 0 
 /* "En iyi ayarı bul" */
 .test { margin-top: 10px; }
 .test-satir { display: flex; gap: 8px; align-items: center; }
+.test-hiz { margin-top: 10px; }
 #test-bul { flex: 1; }
 .test-kutu { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: var(--satir); box-shadow: inset 0 0 0 1px var(--kenar); font-size: 12.5px; }
 .test-kutu.iyi { background: var(--secili); box-shadow: inset 0 0 0 1px var(--vurgu); }

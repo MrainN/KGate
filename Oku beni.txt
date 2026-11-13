@@ -1,4 +1,4 @@
-KGate 1.1.0
+KGate 1.2.0
 
 KGate, Türkiye'de erişimi engellenen sitelere ve uygulamalara (Discord, Roblox gibi)
 bağlanabilmen için bilgisayarında çalışan küçük bir programdır. İçinde GoodbyeDPI adlı
@@ -45,8 +45,13 @@ Sağ üstteki güneş/ay düğmesi açık ve koyu görünüm arasında geçiş y
   Değişiklik ancak öyle etki eder.
 - Açıkken ana ekrandaki "Bağlantıyı sına" ile sitelerin gerçekten açılıp açılmadığına bakabilirsin.
 - Çalışmazsa: Ayarlar > "Engel aşma ayarı" bölümünde "En iyi ayarı bul"a bas. KGate Ayar 1-4'ü
-  kendisi dener, işe yarayanı seçip açık bırakır. İstersen sıradakini (Ayar 2, Ayar 3...) elle de
-  seçebilirsin. Bozulursa "Çalışan ayara dön" düğmesine bas.
+  kendisi dener, işe yarayanı seçip açık bırakır. Seçtiğin DNS hiçbir ayarla çalışmazsa Yandex,
+  Quad9 ve Cloudflare'i de dener. Düğmenin altındaki "Hızı da ölç" açıksa (daha uzun sürer; her
+  açılışta kapalı gelir) çalışan bir ayar bulunca bu üç DNS'in hızını da ölçer; biri belirgin
+  biçimde (en az %20) hızlıysa ona geçer ve sonuçta bunu yazar. Başka bir DNS'i (AdGuard, Yandex
+  Güvenli, Cloudflare deneysel, Yönlendirme yok) sen seçtiysen ve çalışıyorsa ona dokunmaz.
+  İstersen sıradakini (Ayar 2, Ayar 3...) elle de seçebilirsin. Bozulursa "Çalışan ayara dön"
+  düğmesine bas.
 - Pencereyi kapatınca KGate kapanmaz; saatin yanındaki simgede çalışmaya devam eder.
   Simgeye tıklayınca pencere geri gelir. Tamamen kapatmak için simgeye sağ tıkla, "Çıkış" de.
 - İstersen Ayarlar > "Windows açılınca başlat" ile bilgisayar açılınca kendiliğinden başlar.

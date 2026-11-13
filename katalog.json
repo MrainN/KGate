@@ -93,6 +93,7 @@
   "dns": [
     {
       "id": "yandex",
+      "otomatik_secilebilir": true,
       "ad": "Yandex",
       "aciklama": "Önerilen — şu an çalışan ayar",
       "v4": "77.88.8.8",
@@ -104,6 +105,7 @@
     },
     {
       "id": "yandex-guvenli",
+      "otomatik_secilebilir": false,
       "ad": "Yandex Güvenli",
       "aciklama": "Zararlı siteleri de engeller",
       "v4": "77.88.8.88",
@@ -115,6 +117,7 @@
     },
     {
       "id": "adguard",
+      "otomatik_secilebilir": false,
       "ad": "AdGuard",
       "aciklama": "Reklamları ve izleyicileri de engeller",
       "v4": "94.140.14.14",
@@ -126,6 +129,7 @@
     },
     {
       "id": "quad9",
+      "otomatik_secilebilir": true,
       "ad": "Quad9",
       "aciklama": "Zararlı siteleri engeller, gizliliğe önem verir",
       "v4": "9.9.9.9",
@@ -137,6 +141,7 @@
     },
     {
       "id": "cloudflare",
+      "otomatik_secilebilir": true,
       "ad": "Cloudflare",
       "aciklama": "Hızlıdır ama bu internette işe yaramayabilir",
       "v4": "1.1.1.1",
@@ -148,6 +153,7 @@
     },
     {
       "id": "cloudflare-5353",
+      "otomatik_secilebilir": false,
       "ad": "Cloudflare (deneysel)",
       "aciklama": "Denenmemiş yol; sorun çıkarsa Yandex'e dön",
       "v4": "1.1.1.1",
@@ -157,6 +163,7 @@
     },
     {
       "id": "yok",
+      "otomatik_secilebilir": false,
       "ad": "Yönlendirme yok",
       "aciklama": "Bilgisayarın kendi ayarı kullanılır",
       "dogrulama": "DNS bayrağı verilmez.",

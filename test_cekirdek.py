@@ -364,52 +364,128 @@ PROF = [("p1", "Ayar 1"), ("p2", "Ayar 2"), ("p3", "Ayar 3"), ("p4", "Ayar 4")]
 HEDEF = ["discord.com", "roblox.com"]
 
 
+DNSLER = [(d["id"], d["ad"], d.get("otomatik_secilebilir", False)) for d in K["dns"]]
+assert {d for d, _, oto in DNSLER if oto} == {"yandex", "quad9", "cloudflare"}, DNSLER
+bozuk(lambda k: k["dns"][0].__setitem__("otomatik_secilebilir", "evet"))
+
+
 class SahteMotor:
-    def __init__(self, profil, acik, acilan=None, baslamaz=False):
+    """acilan: işe yarayan profiller (her DNS'le), (profil, dns) çiftleri ya da None (motorsuz).
+    hiz: DNS başına adres süresi (ms); her başlatmadan sonra bir adresin ilk denemesi 500 ms daha uzun (soğuk önbellek).
+    bozuk: {dns: adres} o DNS'le bu adres açılmaz."""
+    def __init__(self, profil, acik, acilan=None, baslamaz=False, dns="yandex", hiz=None, bozuk=None):
         self.profil, self.acik, self.acilan, self.baslamaz = profil, acik, acilan or set(), baslamaz
+        self.dns, self.hiz, self.bozuk, self.t, self.soguk = dns, hiz or {}, bozuk or {}, 0.0, set()
         self.gecmis, self.bildirim = [], []
 
-    def uygula(self, p, acik):
-        self.gecmis.append((p, acik))
-        self.profil, self.acik = p, acik and not self.baslamaz
+    def uygula(self, p, d, acik):
+        self.gecmis.append((p, d, acik))
+        self.profil, self.dns, self.acik = p, d, acik and not self.baslamaz
+        self.soguk = set(HEDEF)
         return self.acik if acik else True
 
     def dene(self, host):  # motor kapalıyken "motorsuz" kümesine bakar
-        return (self.profil if self.acik else None) in self.acilan
+        self.t += (self.hiz.get(self.dns, 100) + (500 if host in self.soguk else 0)) / 1000
+        self.soguk.discard(host)
+        if not self.acik:
+            return None in self.acilan
+        return (self.profil in self.acilan or (self.profil, self.dns) in self.acilan) and self.bozuk.get(self.dns) != host
 
     def bildir(self, **k):
         self.bildirim.append(k)
 
 
-def ara(m, iptal=lambda: False, dene=None):
-    return c.ayar_ara(PROF, m.profil, m.acik, HEDEF,
-                      dene or m.dene, m.uygula, iptal, m.bildir)
+def ara(m, iptal=lambda: False, dene=None, hiz=True):  # aşağıdaki testlerin çoğu hız modunda (hiz_olc=True)
+    return c.ayar_ara(PROF, DNSLER, m.profil, m.dns, m.acik, HEDEF,
+                      dene or m.dene, m.uygula, iptal, m.bildir, hiz_olc=hiz, saat=lambda: m.t)
+
+
+# Yalnız erişim (varsayılan): hız turu yok, çok daha hızlı bir DNS olsa da DNS değişmez, adres başına tek deneme.
+m = SahteMotor("p1", False, acilan={"p1"}, hiz={"yandex": 100, "quad9": 1, "cloudflare": 1})
+denenen = []
+s = c.ayar_ara(PROF, DNSLER, m.profil, m.dns, m.acik, HEDEF, lambda h: denenen.append(h) or m.dene(h),
+               m.uygula, lambda: False, m.bildir)  # hiz_olc verilmedi: varsayılan
+assert (s["sonuc"], s["profil"], s["dns"]) == ("bulundu", "p1", "yandex") and (m.dns, m.acik) == ("yandex", True), s
+assert m.gecmis == [("p1", "yandex", False), ("p1", "yandex", True)] and denenen == HEDEF * 2, (m.gecmis, denenen)
+assert "DNS değişmedi: Yandex." in s["metin"] and " ms" not in s["metin"] and "hız" not in s["metin"].lower(), s["metin"]
+assert m.bildirim[0]["toplam"] == 1 + 4 and all(b["adim"] <= b["toplam"] for b in m.bildirim if "adim" in b)
+
+# Yalnız erişimde de DNS yedeği çalışır: AdGuard hiçbir profille olmaz, Yandex Ayar 2 ile olur; Quad9/Cloudflare ölçülmez.
+m = SahteMotor("p1", False, acilan={("p2", "yandex")}, dns="adguard")
+denenen = []
+s = ara(m, dene=lambda h: denenen.append(h) or m.dene(h), hiz=False)
+assert (s["profil"], s["dns"]) == ("p2", "yandex") and (m.profil, m.dns, m.acik) == ("p2", "yandex", True), s
+assert m.gecmis == [("p1", "adguard", False)] + [(p, "adguard", True) for p in ("p1", "p2", "p3", "p4")] +     [("p1", "yandex", True), ("p2", "yandex", True)], m.gecmis
+assert len(denenen) == len(HEDEF) * len(m.gecmis), denenen  # her adımda (motorsuz dahil) adres başına bir deneme
+assert "DNS değiştirildi: AdGuard yerine Yandex (seçili DNS bu internette çalışmadı)." in s["metin"] and " ms" not in s["metin"], s["metin"]
+assert all(b["adim"] <= b["toplam"] for b in m.bildirim if "adim" in b)
 
 
 # İlk profil (seçili) işe yaramaz, üçüncüsü yarar: Ayar 3 seçili, motor açık kalır; dördüncü hiç denenmez.
-m = SahteMotor("p1", False, acilan={"p3"})
+# Seçili DNS (AdGuard) otomatik seçilemez ve çalışıyor: korunur, hız turu yapılmaz.
+m = SahteMotor("p1", False, acilan={"p3"}, dns="adguard")
 s = ara(m)
-assert s["sonuc"] == "bulundu" and s["profil"] == "p3" and (m.profil, m.acik) == ("p3", True), s
-assert m.gecmis == [("p1", False), ("p1", True), ("p2", True), ("p3", True)], m.gecmis
-assert any(b.get("metin") == "Ayar 3 deneniyor…" for b in m.bildirim)
+assert s["sonuc"] == "bulundu" and (s["profil"], s["dns"]) == ("p3", "adguard") and (m.profil, m.dns, m.acik) == ("p3", "adguard", True), s
+assert m.gecmis == [("p1", "adguard", False), ("p1", "adguard", True), ("p2", "adguard", True), ("p3", "adguard", True)], m.gecmis
+assert any(b.get("metin") == "Ayar 3 · DNS AdGuard deneniyor…" for b in m.bildirim)
+assert "DNS değişmedi: AdGuard" in s["metin"] and "hız turu yapılmadı" in s["metin"], s["metin"]
 assert [b["satirlar"] for b in m.bildirim if "satirlar" in b][-1] == [["discord.com", True], ["roblox.com", True]]
+assert all(b["adim"] <= b["toplam"] for b in m.bildirim if "adim" in b)
 
 # Seçili profilden başlar, kalanlar katalog sırasıyla.
-m = SahteMotor("p3", True, acilan={"p2"})
-assert ara(m)["profil"] == "p2" and m.gecmis == [("p3", False), ("p3", True), ("p1", True), ("p2", True)], m.gecmis
+m = SahteMotor("p3", True, acilan={"p2"}, dns="yok")
+assert ara(m)["profil"] == "p2" and m.gecmis == [("p3", "yok", False), ("p3", "yok", True), ("p1", "yok", True), ("p2", "yok", True)], m.gecmis
 
-# Hiçbiri işe yaramaz: önceki profil ve açık/kapalı durumu geri gelir.
-for bas_acik in (True, False):
-    m = SahteMotor("p2", bas_acik)
+# Seçili DNS (Yandex) çalışıyor ve en hızlısı: öbür ikisi ölçülür, sonra Yandex'e dönülür. Süre = adres başına en kısa deneme.
+m = SahteMotor("p1", False, acilan={"p1"}, hiz={"yandex": 50, "quad9": 80, "cloudflare": 90})
+s = ara(m)
+assert (s["sonuc"], s["profil"], s["dns"]) == ("bulundu", "p1", "yandex") and (m.dns, m.acik) == ("yandex", True), s
+assert m.gecmis == [("p1", "yandex", False), ("p1", "yandex", True), ("p1", "quad9", True), ("p1", "cloudflare", True),
+                    ("p1", "yandex", True)], m.gecmis
+assert "Yandex 100 ms, Quad9 160 ms, Cloudflare 180 ms" in s["metin"] and "DNS değişmedi: Yandex" in s["metin"], s["metin"]
+assert m.bildirim[0]["toplam"] == 1 + 4 + 2 and any(b.get("metin") == "Hız ölçülüyor · DNS Quad9…" for b in m.bildirim)
+
+# Başka bir DNS belirgin biçimde hızlı: ona geçilir (son ölçülen o olduğu için yeniden başlatma yok).
+m = SahteMotor("p1", True, acilan={"p1"}, hiz={"yandex": 100, "quad9": 90, "cloudflare": 40})
+s = ara(m)
+assert (s["dns"], m.dns, m.acik) == ("cloudflare", "cloudflare", True) and m.gecmis[-1] == ("p1", "cloudflare", True), (s, m.gecmis)
+assert "DNS değiştirildi: Yandex yerine Cloudflare (daha hızlı)" in s["metin"] and "Cloudflare 80 ms" in s["metin"], s["metin"]
+
+# Daha hızlı ama eşiğin altında: oran (%15) ya da mutlak fark (20 ms) yetmez, Yandex kalır.
+for hiz in ({"yandex": 100, "quad9": 200, "cloudflare": 85}, {"yandex": 20, "quad9": 200, "cloudflare": 10}):
+    m = SahteMotor("p1", True, acilan={"p1"}, hiz=hiz)
     s = ara(m)
-    assert s["sonuc"] == "yok" and s["metin"] == c.HICBIRI, s
-    assert (m.profil, m.acik) == ("p2", bas_acik) and m.gecmis[-1] == ("p2", bas_acik), m.gecmis
-    assert len([g for g in m.gecmis if g[1]]) == 4 + bas_acik
+    assert (s["dns"], m.dns) == ("yandex", "yandex") and m.gecmis[-1] == ("p1", "yandex", True), (hiz, s, m.gecmis)
+    assert "belirgin biçimde daha hızlısı yok" in s["metin"], s["metin"]
+
+# Bir adresin açılmadığı DNS ne kadar hızlı olursa olsun seçilmez.
+m = SahteMotor("p1", True, acilan={"p1"}, hiz={"yandex": 100, "quad9": 100, "cloudflare": 1}, bozuk={"cloudflare": "roblox.com"})
+s = ara(m)
+assert s["dns"] == "yandex" and "Cloudflare açılmadı" in s["metin"], s
+
+# Seçili DNS (AdGuard) hiçbir profille çalışmıyor, Yandex Ayar 2 ile çalışıyor: Yandex'e geçilir; hız turunda
+# Quad9 ve Cloudflare yalnız Ayar 2 ile ölçülür (açılmazlar), AdGuard yeniden denenmez.
+m = SahteMotor("p1", False, acilan={("p2", "yandex")}, dns="adguard")
+s = ara(m)
+assert (s["sonuc"], s["profil"], s["dns"]) == ("bulundu", "p2", "yandex") and (m.profil, m.dns, m.acik) == ("p2", "yandex", True), s
+assert m.gecmis == [("p1", "adguard", False)] + [(p, "adguard", True) for p in ("p1", "p2", "p3", "p4")] + \
+    [("p1", "yandex", True), ("p2", "yandex", True), ("p2", "quad9", True), ("p2", "cloudflare", True), ("p2", "yandex", True)], m.gecmis
+assert "DNS değiştirildi: AdGuard yerine Yandex (seçili DNS bu internette çalışmadı)" in s["metin"], s["metin"]
+
+# Hiçbiri işe yaramaz: önceki profil, DNS ve açık/kapalı durumu geri gelir; her DNS × her profil bir kez.
+for bas_acik, dns, sayi, hiz in ((True, "yandex", 12, True), (False, "yandex", 12, True), (True, "adguard", 16, True),
+                                 (False, "adguard", 16, False)):
+    m = SahteMotor("p2", bas_acik, dns=dns)
+    s = ara(m, hiz=hiz)
+    assert s["sonuc"] == "yok" and s["metin"] == c.HICBIRI and s["dns"] == dns, s
+    assert (m.profil, m.dns, m.acik) == ("p2", dns, bas_acik) and m.gecmis[-1] == ("p2", dns, bas_acik), m.gecmis
+    assert len([g for g in m.gecmis if g[2]]) == sayi + bas_acik and len(set(m.gecmis[1:-1])) == sayi, m.gecmis
+    assert all(b["adim"] <= b["toplam"] for b in m.bildirim if "adim" in b)
 
 # Motorsuz da her şey açılıyor: hiçbir profil denenmez, durum geri gelir.
 m = SahteMotor("p1", True, acilan={None})
 s = ara(m)
-assert s["sonuc"] == "zaten" and s["metin"] == c.ZATEN and m.gecmis == [("p1", False), ("p1", True)], (s, m.gecmis)
+assert s["sonuc"] == "zaten" and s["metin"] == c.ZATEN and m.gecmis == [("p1", "yandex", False), ("p1", "yandex", True)], (s, m.gecmis)
 
 # Hedeflerden yalnız biri açılıyorsa başarı sayılmaz.
 m = SahteMotor("p1", False)
@@ -418,27 +494,34 @@ assert ara(m, dene=lambda h: m.acik and h == "discord.com")["sonuc"] == "yok"
 # Motor açılamıyor (geliştirme kipi / yönetici izni yok): bir kez denenir, açık bir hatayla geri dönülür.
 m = SahteMotor("p1", False, baslamaz=True)
 s = ara(m)
-assert s["sonuc"] == "motor" and (m.profil, m.acik) == ("p1", False) and m.gecmis == [("p1", False), ("p1", True), ("p1", False)], m.gecmis
+assert s["sonuc"] == "motor" and (m.profil, m.acik) == ("p1", False) and \
+    m.gecmis == [("p1", "yandex", False), ("p1", "yandex", True), ("p1", "yandex", False)], m.gecmis
 
 # İptal: Ayar 2 denenirken iptal edilir; Ayar 3 hiç denenmez, durum geri gelir.
-m = SahteMotor("p1", True)
-s = ara(m, iptal=lambda: ("p2", True) in m.gecmis)
-assert s["sonuc"] == "iptal" and s["metin"] == c.IPTAL and ("p3", True) not in m.gecmis, m.gecmis
-assert (m.profil, m.acik) == ("p1", True) and m.gecmis[-1] == ("p1", True)
+m = SahteMotor("p1", True, dns="adguard")
+s = ara(m, iptal=lambda: ("p2", "adguard", True) in m.gecmis)
+assert s["sonuc"] == "iptal" and s["metin"] == c.IPTAL and ("p3", "adguard", True) not in m.gecmis, m.gecmis
+assert (m.profil, m.dns, m.acik) == ("p1", "adguard", True) and m.gecmis[-1] == ("p1", "adguard", True)
+
+# İptal hız turunun ortasında: Ayar 1 + Yandex bulunmuştu ama hepsi geri alınır (Ayar 2, Yandex, kapalı).
+m = SahteMotor("p2", False, acilan={"p1"})
+s = ara(m, iptal=lambda: ("p1", "quad9", True) in m.gecmis)
+assert s["sonuc"] == "iptal" and (s["profil"], s["dns"]) == ("p2", "yandex"), s
+assert (m.profil, m.dns, m.acik) == ("p2", "yandex", False) and ("p1", "cloudflare", True) not in m.gecmis, m.gecmis
 
 # İptal motorsuz testin ortasında: hiçbir profil başlatılmaz.
 m = SahteMotor("p4", False)
 dene_sayisi = []
 s = ara(m, iptal=lambda: len(dene_sayisi) >= 1, dene=lambda h: dene_sayisi.append(h) or False)
-assert s["sonuc"] == "iptal" and dene_sayisi == ["discord.com"] and m.gecmis == [("p4", False), ("p4", False)], m.gecmis
+assert s["sonuc"] == "iptal" and dene_sayisi == ["discord.com"] and m.gecmis == [("p4", "yandex", False), ("p4", "yandex", False)], m.gecmis
 
 # Beklenmeyen hata: önceki duruma dönülür, hata yukarı iletilir.
-m = SahteMotor("p1", True)
+m = SahteMotor("p1", True, dns="quad9")
 try:
     ara(m, dene=lambda h: (_ for _ in ()).throw(RuntimeError("bozuk")))
     raise AssertionError("hata iletilmeliydi")
 except RuntimeError:
-    assert (m.profil, m.acik) == ("p1", True)
+    assert (m.profil, m.dns, m.acik) == ("p1", "quad9", True)
 
 # 22. Gerçek ağ: normalde açık bir adrese bağlantı (çevrimdışıysa atlanır).
 # example.com değil: kök sertifikası bu PC'nin Windows deposunda yok (Windows kökleri ihtiyaç oldukça indirir,

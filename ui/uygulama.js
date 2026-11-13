@@ -104,6 +104,8 @@ function testCiz() {
   const p = $('#profiller');
   p.classList.toggle('kilitli', t.suruyor);
   for (const r of p.querySelectorAll('input')) r.disabled = t.suruyor;
+  $('#test-hiz-satir').classList.toggle('kilitli', t.suruyor);
+  $('#test-hiz').disabled = t.suruyor;
   const kutu = $('#test-kutu');
   const yeni = !!tam && kutu.hidden;
   kutu.hidden = !tam;
@@ -121,7 +123,7 @@ function testCiz() {
 }
 
 $('#sina-dugme').addEventListener('click', () => cagir('test_sina'));
-$('#test-bul').addEventListener('click', () => cagir('test_bul'));
+$('#test-bul').addEventListener('click', () => cagir('test_bul', $('#test-hiz').checked));  // hız modu yalnız sayfada; her açılışta kapalı
 $('#test-iptal').addEventListener('click', () => cagir('test_iptal'));
 
 const YAZILAR = {

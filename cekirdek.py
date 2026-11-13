@@ -23,7 +23,7 @@ from xml.sax.saxutils import escape
 
 AD = "KGate"        # ASCII kimlik: exe adı, ProgramData klasörü, görev adı, olay adı
 BASLIK = "KGate"    # ekranda görünen ad
-SURUM = "1.1.0"    # tek sürüm kaynağı: Hakkında, ayarlar alt bilgisi, exe sürüm bilgisi (derle.bat)
+SURUM = "1.2.0"    # tek sürüm kaynağı: Hakkında, ayarlar alt bilgisi, exe sürüm bilgisi (derle.bat)
 
 def yonetici_mi():
     try:
@@ -102,6 +102,8 @@ def katalog_dogrula(k):
         _metin(d["id"], 40)
         _metin(d["ad"])
         _metin(d["aciklama"], 200)
+        if not isinstance(d.get("otomatik_secilebilir", False), bool):  # "En iyi ayarı bul" bu DNS'e kendisi geçebilir mi
+            raise ValueError(f"katalog: otomatik_secilebilir true/false olmalı ({d['id']})")
         for anahtar, sinif in (("v4", ipaddress.IPv4Address), ("v6", ipaddress.IPv6Address)):
             if d.get(anahtar):
                 sinif(_metin(d[anahtar], 45))
@@ -522,7 +524,7 @@ def komut_metni(ayarlar, katalog):
 TEST_YEDEK = ("discord.com", "www.roblox.com")  # tüm siteler kapsamında ya da başka hedef yoksa
 TEST_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"  # genel tarayıcı kimliği; KGate'e özgü bir şey gönderilmez
 ZATEN = "Bu internette siteler zaten açılıyor; ayar testi anlamlı değil."
-HICBIRI = "Hiçbir ayar işe yaramadı. DNS'i değiştirip yeniden dene; internet bağlantını kontrol et."
+HICBIRI = "Hiçbir ayar ve DNS işe yaramadı. İnternet bağlantını kontrol et. Önceki ayara dönüldü."
 IPTAL = "Test iptal edildi; önceki ayara dönüldü."
 MOTOR_ACILMADI = "Motor açılamadı, ayar denenemedi. Önceki ayara dönüldü."
 
@@ -583,49 +585,143 @@ def sina(hedefler, dene, iptal, bildir):
     return satirlar
 
 
-def ayar_ara(profiller, secili, acikti, hedefler, dene, uygula, iptal, bildir):
+HIZ_ORANI = 0.8  # başka DNS'e geçmek için toplam süre en çok seçilinin %80'i olmalı (en az %20 hızlı)
+HIZ_FARKI = 0.03  # ve en az 30 ms kısa: birkaç ms'lik fark ölçüm gürültüsüdür
+
+
+def ayar_ara(profiller, dnsler, secili, secili_dns, acikti, hedefler, dene, uygula, iptal, bildir, hiz_olc=False,
+             saat=time.monotonic):
     """En iyi ayar araması; arka plan iş parçacığında çağrılır, yönetici izni ya da ağ gerektirmeden sınanabilir.
-    profiller: [(kimlik, ad)] katalog sırasıyla. secili/acikti: aramadan önceki profil ve motor açık mıydı.
-    uygula(profil, acik) -> bool: profili seçer ve kaydeder; acik ise motoru (yeniden) başlatıp ~2 sn bekler,
-    çalışıyorsa True; acik değilse motoru durdurur. Önce motor kapalıyken denenir; sonra seçili profil, ardından
-    kalanlar katalog sırasıyla. Başarı = bütün hedefler açılıyor: o profil seçili ve motor açık kalır. Diğer her
-    sonuçta (zaten açık, hiçbiri, motor açılamadı, iptal, hata) önceki profil ve açık/kapalı durumu geri yüklenir.
-    Dönüş: {"sonuc": bulundu|zaten|yok|motor|iptal, "metin", "profil"}."""
-    toplam = len(profiller) + 1
+    profiller: [(kimlik, ad)], dnsler: [(kimlik, ad, otomatik_secilebilir)] katalog sırasıyla.
+    secili/secili_dns/acikti: aramadan önceki profil, DNS ve motor açık mıydı. hiz_olc: B de yapılsın mı (varsayılan
+    hayır: yalnız A, adres başına tek deneme). saat: süre ölçümü (testte sahte).
+    uygula(profil, dns, acik) -> bool: profili ve DNS'i seçer ve kaydeder; acik ise motoru (yeniden) başlatıp
+    ~2 sn bekler, çalışıyorsa True; acik değilse motoru durdurur.
+    A (çalışanı bul): önce motor kapalıyken; sonra seçili DNS ile seçili profil, ardından kalan profiller katalog
+    sırasıyla. Hiçbiri olmazsa otomatik seçilebilir öbür DNS'ler, her biri aynı profil sırasıyla. İlk çalışan
+    (DNS, profil) çiftinde durulur. Başarı = bütün hedefler açılıyor.
+    B (hız turu, yalnız hiz_olc): bulunan DNS otomatik seçilebilirse, aynı profille A'da denenmemiş otomatik seçilebilir DNS'ler
+    ölçülür (adres başına 2 deneme, kısası; toplam). En hızlısına yalnız açıkça hızlıysa geçilir (HIZ_ORANI,
+    HIZ_FARKI); bir adres bile açılmayan DNS seçilmez. Kullanıcının seçtiği otomatik seçilemeyen DNS çalışıyorsa
+    korunur, B yapılmaz. Bulunan çift seçili ve motor açık kalır. Diğer her sonuçta (zaten açık, hiçbiri, motor
+    açılamadı, iptal, hata) önceki profil, DNS ve açık/kapalı durumu geri yüklenir.
+    Dönüş: {"sonuc": bulundu|zaten|yok|motor|iptal, "metin", "profil", "dns"}."""
+    ad_dns = {k: a for k, a, _ in dnsler}
+    uygun = [k for k, _, oto in dnsler if oto]
+    sira = [p for p in profiller if p[0] == secili] + [p for p in profiller if p[0] != secili]
+    dns_sira = [secili_dns] + [k for k in uygun if k != secili_dns]
+
+    def hiz_adimi(j):  # dns_sira[j] çalışırsa hız turunda ölçülecek DNS sayısı
+        return len([d for d in uygun if d not in dns_sira[:j + 1]]) if hiz_olc and dns_sira[j] in uygun else 0
+    durum = {"adim": 0, "toplam": 1 + len(sira) + hiz_adimi(0)}
 
     def geri(sonuc, metin):
-        uygula(secili, acikti)
-        return {"sonuc": sonuc, "metin": metin, "profil": secili}
+        uygula(secili, secili_dns, acikti)
+        return {"sonuc": sonuc, "metin": metin, "profil": secili, "dns": secili_dns}
 
     def hepsi_acik(s):
         return bool(s) and all(ok for _, ok in s)
+
+    def adim(metin):
+        durum["adim"] += 1
+        durum["toplam"] = max(durum["toplam"], durum["adim"])
+        bildir(metin=metin, satirlar=[], adim=durum["adim"], toplam=durum["toplam"])
+
+    def dene_olc(profil, dns, metin):
+        """Motoru bu çiftle açıp hedefleri dener. (satirlar, toplam süre sn) ya da hata sonucu (dict).
+        Hız turunda açılan adres bir kez daha denenir, kısa olan sayılır: ilk denemede DNS önbelleği boş, tek ölçüm
+        gürültülü. Yalnız erişim aranırken adres başına tek deneme."""
+        if iptal():
+            return geri("iptal", IPTAL)
+        adim(metin)
+        calisti = uygula(profil, dns, True)
+        if iptal():
+            return geri("iptal", IPTAL)
+        if not calisti:
+            return geri("motor", MOTOR_ACILMADI)
+        sureler = []
+
+        def olcen(h):
+            bas = saat()
+            ok = dene(h)
+            sure = saat() - bas
+            if ok and hiz_olc and not iptal():
+                bas = saat()
+                if dene(h):
+                    sure = min(sure, saat() - bas)
+            sureler.append(sure)
+            return ok
+        s = sina(hedefler, olcen, iptal, bildir)
+        if s is None:
+            return geri("iptal", IPTAL)
+        return s, sum(sureler)
     try:
-        bildir(metin="Önce motor kapalıyken deneniyor…", satirlar=[], adim=0, toplam=toplam)
-        uygula(secili, False)
+        bildir(metin="Önce motor kapalıyken deneniyor…", satirlar=[], adim=0, toplam=durum["toplam"])
+        uygula(secili, secili_dns, False)
         s = sina(hedefler, dene, iptal, bildir)
         if s is None:
             return geri("iptal", IPTAL)
         if hepsi_acik(s):
             return geri("zaten", ZATEN)
-        sira = [p for p in profiller if p[0] == secili] + [p for p in profiller if p[0] != secili]
-        for i, (kimlik, ad) in enumerate(sira, 1):
+        bulunan = None
+        for j, dns in enumerate(dns_sira):
+            if j:  # seçili DNS hiçbir profille olmadı: sıradaki DNS'in profilleri de adım sayısına eklenir
+                durum["toplam"] = durum["adim"] + len(sira) * (len(dns_sira) - j) + hiz_adimi(j)
+            for kimlik, ad in sira:
+                r = dene_olc(kimlik, dns, f"{ad} · DNS {ad_dns[dns]} deneniyor…")
+                if isinstance(r, dict):
+                    return r
+                if hepsi_acik(r[0]):
+                    bulunan = (kimlik, ad, dns, r[1])
+                    break
+            if bulunan:
+                break
+        if not bulunan:
+            return geri("yok", HICBIRI)
+        kimlik, ad, baz, baz_sure = bulunan
+        sonek = " Seçildi ve açık bırakıldı. Açık tarayıcıyı kapatıp yeniden aç."
+        if not hiz_olc or baz not in uygun:  # yalnız erişim ya da kullanıcının seçtiği (otomatik seçilemeyen) DNS çalışıyor
+            if baz != secili_dns:
+                dns_notu = f" DNS değiştirildi: {ad_dns[secili_dns]} yerine {ad_dns[baz]} (seçili DNS bu internette çalışmadı)."
+            else:
+                dns_notu = f" DNS değişmedi: {ad_dns[baz]}" + (" (senin seçimin; hız turu yapılmadı)." if hiz_olc else ".")
+            return {"sonuc": "bulundu", "profil": kimlik, "dns": baz, "metin": f"{ad} işe yaradı ✓{dns_notu}{sonek}"}
+        # A'da bu profille denenip olmayanlar (dns_sira'da bulunandan öncekiler) yeniden ölçülmez.
+        olculecek = [d for d in uygun if d not in dns_sira[:dns_sira.index(baz) + 1]]
+        durum["toplam"] = durum["adim"] + len(olculecek)
+        olcum = {baz: baz_sure}
+        calisan = baz  # motor şu an hangi DNS ile açık
+        for d in olculecek:
+            r = dene_olc(kimlik, d, f"Hız ölçülüyor · DNS {ad_dns[d]}…")
+            if isinstance(r, dict):
+                return r
+            calisan = d
+            olcum[d] = r[1] if hepsi_acik(r[0]) else None  # bir adres bile açılmazsa aday değil
+        en_hizli = min((d for d in olcum if olcum[d] is not None), key=olcum.get)
+        secilen = baz
+        if en_hizli != baz and olcum[en_hizli] <= baz_sure * HIZ_ORANI and baz_sure - olcum[en_hizli] >= HIZ_FARKI:
+            secilen = en_hizli
+        if secilen != calisan:
             if iptal():
                 return geri("iptal", IPTAL)
-            bildir(metin=f"{ad} deneniyor…", satirlar=[], adim=i, toplam=toplam)
-            calisti = uygula(kimlik, True)
+            bildir(metin=f"DNS {ad_dns[secilen]} ile açılıyor…", satirlar=[])
+            calisti = uygula(kimlik, secilen, True)
             if iptal():
                 return geri("iptal", IPTAL)
             if not calisti:
                 return geri("motor", MOTOR_ACILMADI)
-            s = sina(hedefler, dene, iptal, bildir)
-            if s is None:
-                return geri("iptal", IPTAL)
-            if hepsi_acik(s):
-                return {"sonuc": "bulundu", "profil": kimlik,
-                        "metin": f"{ad} işe yaradı ✓ Seçildi ve açık bırakıldı. Açık tarayıcıyı kapatıp yeniden aç."}
-        return geri("yok", HICBIRI)
+        sureler = ", ".join(f"{ad_dns[d]} {round(olcum[d] * 1000)} ms" if olcum[d] is not None
+                            else f"{ad_dns[d]} açılmadı" for d in [baz] + olculecek)
+        if secilen == secili_dns:
+            dns_notu = f" DNS değişmedi: {ad_dns[secilen]}" + (" (belirgin biçimde daha hızlısı yok)." if olculecek else ".")
+        else:
+            neden = "daha hızlı" if baz == secili_dns else "seçili DNS bu internette çalışmadı"
+            dns_notu = f" DNS değiştirildi: {ad_dns[secili_dns]} yerine {ad_dns[secilen]} ({neden})."
+        olcu = f" Ölçülen süre (adres başına en iyisi, toplam): {sureler}." if olculecek else ""
+        return {"sonuc": "bulundu", "profil": kimlik, "dns": secilen,
+                "metin": f"{ad} işe yaradı ✓{dns_notu}{olcu}{sonek}"}
     except Exception:
-        uygula(secili, acikti)  # beklenmeyen hata da önceki duruma döndürür
+        uygula(secili, secili_dns, acikti)  # beklenmeyen hata da önceki duruma döndürür
         raise
 
 

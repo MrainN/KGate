@@ -194,8 +194,8 @@ class Api:
     def lisanslar(self):
         return c.lisanslar()
 
-    def test_bul(self):
-        return self._u.test_basla(tam=True)
+    def test_bul(self, hiz_olc=False):
+        return self._u.test_basla(tam=True, hiz_olc=bool(hiz_olc))
 
     def test_sina(self):
         return self._u.test_basla(tam=False)
@@ -567,7 +567,7 @@ class Uygulama:
         self.not_ = {"metin": TEST_SURUYOR[self.test["tam"]], "no": time.time()}
         return True
 
-    def test_basla(self, tam):
+    def test_basla(self, tam, hiz_olc=False):
         with self.kilit:
             if self.test["suruyor"]:
                 return self.durum()  # ikinci tıklama bir şey yapmaz
@@ -587,10 +587,11 @@ class Uygulama:
             self.test = {"suruyor": True, "tam": tam, "metin": "Hazırlanıyor…", "hostlar": [], "sonuc": None,
                          "adim": 0, "toplam": 0}
             hedefler = c.test_hedefleri(self.ayarlar, self.katalog)
-            secili, acikti = self.ayarlar["profil"], self.durum_ != "kapali"
+            secili, secili_dns, acikti = self.ayarlar["profil"], self.ayarlar["dns"], self.durum_ != "kapali"
             profiller = [(p["id"], p["ad"].split(" (")[0]) for p in self.katalog["profiller"]]
-        threading.Thread(target=self.test_isci, args=(tam, hedefler, secili, acikti, profiller, self.iptal),
-                         daemon=True).start()
+            dnsler = [(d["id"], d["ad"], d.get("otomatik_secilebilir", False)) for d in self.katalog["dns"]]
+        threading.Thread(target=self.test_isci, args=(tam, hedefler, secili, secili_dns, acikti, profiller, dnsler,
+                                                      hiz_olc, self.iptal), daemon=True).start()
         return self.durum()
 
     def test_iptal(self):
@@ -607,11 +608,12 @@ class Uygulama:
             self.test.update(degisen)
         self.it()
 
-    def test_isci(self, tam, hedefler, secili, acikti, profiller, iptal):
+    def test_isci(self, tam, hedefler, secili, secili_dns, acikti, profiller, dnsler, hiz_olc, iptal):
         try:
             if tam:
-                s = c.ayar_ara(profiller, secili, acikti, hedefler, c.baglanti_dene,
-                               lambda p, a: self.test_uygula(p, a, iptal), iptal.is_set, self.test_bildir)
+                s = c.ayar_ara(profiller, dnsler, secili, secili_dns, acikti, hedefler, c.baglanti_dene,
+                               lambda p, d, a: self.test_uygula(p, d, a, iptal), iptal.is_set, self.test_bildir,
+                               hiz_olc)
             else:
                 s = c.sina(hedefler, c.baglanti_dene, iptal.is_set, self.test_bildir)
                 iyi = bool(s) and all(ok for _, ok in s)
@@ -624,16 +626,16 @@ class Uygulama:
                              adim=self.test["toplam"] if s["sonuc"] == "bulundu" else self.test["adim"])
         self.it()
 
-    def test_uygula(self, profil, acik, iptal):
-        """Arama adımı: profili seçip kaydeder, motoru durdurur; acik ise mevcut başlatma yoluyla yeniden başlatır,
-        ~2 sn bekler ve motor hâlâ çalışıyorsa True döner. Kilit yalnız kısa adımlarda tutulur."""
+    def test_uygula(self, profil, dns, acik, iptal):
+        """Arama adımı: profili ve DNS'i seçip kaydeder, motoru durdurur; acik ise mevcut başlatma yoluyla yeniden
+        başlatır, ~2 sn bekler ve motor hâlâ çalışıyorsa True döner. Kilit yalnız kısa adımlarda tutulur."""
         with self.kilit:
             if self.bitti:
                 return False  # çıkış başladı: motor yeniden açılmasın
-            if self.ayarlar["profil"] != profil:
-                self.ayarlar["profil"] = profil
+            if (self.ayarlar["profil"], self.ayarlar["dns"]) != (profil, dns):
+                self.ayarlar["profil"], self.ayarlar["dns"] = profil, dns
                 c.ayar_kaydet(self.ayarlar)
-                self.tepsi.update_menu()
+                self.tepsi.update_menu()  # tepsideki DNS seçimi ayarlardan okunur; aramanın değiştirdiği DNS orada da görünsün
             if self.durum_ != "kapali" or self.calis.calisiyor():
                 self.calis.durdur()  # DNS önbelleğini de temizler
                 self.durum_ayarla("kapali")
