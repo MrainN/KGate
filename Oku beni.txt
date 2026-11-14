@@ -1,4 +1,4 @@
-KGate 1.2.0
+KGate 1.2.1
 
 KGate, Türkiye'de erişimi engellenen sitelere ve uygulamalara (Discord, Roblox gibi)
 bağlanabilmen için bilgisayarında çalışan küçük bir programdır. İçinde GoodbyeDPI adlı
@@ -33,6 +33,9 @@ KUTULAR
 
 - Uygulamalar: Hangi uygulamalar için engel aşılsın, buradan seçersin. Bir tarayıcı (Chrome,
   Edge) açıksa bütün sitelere uygulanır. "Ekle" ile listeye başka uygulama ya da site ekleyebilirsin.
+  Bir uygulamayı kapatmak onu engellemez: KGate yalnız o uygulama için engel aşmayı bırakır.
+  İnternet sağlayıcın o siteyi her seferinde kesmiyorsa site yine açılabilir. KGate hiçbir siteyi
+  kapatmaz, yalnız engeli aşar.
 - DNS: Site adreslerini kimin bulacağını seçersin. Önerilen Yandex'tir; bir şey bozulursa ona dön.
 
 Kutuya tıklayınca büyür, içindekiler görünür. Kapatmak için çarpıya, kutuya ya da Esc tuşuna bas.

@@ -23,7 +23,7 @@ from xml.sax.saxutils import escape
 
 AD = "KGate"        # ASCII kimlik: exe adı, ProgramData klasörü, görev adı, olay adı
 BASLIK = "KGate"    # ekranda görünen ad
-SURUM = "1.2.0"    # tek sürüm kaynağı: Hakkında, ayarlar alt bilgisi, exe sürüm bilgisi (derle.bat)
+SURUM = "1.2.1"    # tek sürüm kaynağı: Hakkında, ayarlar alt bilgisi, exe sürüm bilgisi (derle.bat)
 
 def yonetici_mi():
     try:
@@ -507,7 +507,10 @@ def komut_uret(ayarlar, katalog, blacklist_yolu=BLACKLIST):
         args += ["--dnsv6-addr", dns["v6"], "--dnsv6-port", str(dns["v6_port"])]
     tum, _ = kapsam(ayarlar, katalog)
     if not tum:
-        args += ["--blacklist", blacklist_yolu]
+        # Büyük ClientHello (Chromium/Electron, ör. Discord uygulaması) iki TCP parçasına bölünür; site adı
+        # (SNI) ikinci parçada kalırsa motor adı okuyamaz ve --allow-no-sni yoksa pakete hiç dokunmaz.
+        # Bayrak buradan, sabit olarak eklenir; katalogdan gelemez (PROFIL_BAYRAKLARI'nda yok).
+        args += ["--allow-no-sni", "--blacklist", blacklist_yolu]
     return args
 
 

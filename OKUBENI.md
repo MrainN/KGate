@@ -34,11 +34,11 @@ Arayüz HTML/CSS/JS ile çizilir ve Windows'un kendi **Edge WebView2** bileşeni
 **Geliştirme:** `.venv\Scripts\python arayuz.py --yonetici-yok` yönetici izni istemez, ayrı tek-kopya olayı (`-dev`) ve ayrı veri klasörü `C:\ProgramData\KGate-dev\` kullanır; gerçek kurulumun ayarlarına ve çalışan motoruna dokunmaz.
 
 ## Ayar → komut
-`goodbyedpi.exe <profil bayrakları> <DNS bayrakları> [--blacklist C:\ProgramData\KGate\blacklist.txt]`
+`goodbyedpi.exe <profil bayrakları> <DNS bayrakları> [--allow-no-sni --blacklist C:\ProgramData\KGate\blacklist.txt]`
 
 - **Profil:** Ayar 1 `-5 --set-ttl 5` (çalışan), Ayar 2 `--set-ttl 3`, Ayar 3 `-5`, Ayar 4 `-9`. 2-4 alternatif betiklerden, denenmedi.
 - **DNS:** `--dns-addr/--dns-port` (+ varsa `--dnsv6-addr/--dnsv6-port`). "Yönlendirme yok" hiç bayrak vermez. Windows ağ ayarına dokunulmaz; durdurunca `ipconfig /flushdns`.
-- **Uygulamalar:** Açık olanlardan biri tarayıcıysa `--blacklist` yok = tüm sitelere uygulanır. Yalnız alan adlı uygulamalar açıksa alan adlarının birleşimi `blacklist.txt`'ye yazılır. Hiçbiri açık değilse başlatmaz.
+- **Uygulamalar:** Açık olanlardan biri tarayıcıysa `--blacklist` yok = tüm sitelere uygulanır. Yalnız alan adlı uygulamalar açıksa alan adlarının birleşimi `blacklist.txt`'ye yazılır ve `--blacklist`'ten önce `--allow-no-sni` eklenir (1.2.1; `komut_uret` içinde sabit, katalogdan gelemez). Neden: Chromium/Electron'un büyük ClientHello'su iki TCP parçasına bölünür; site adı (SNI) ikinci parçada kalırsa motor (`goodbyedpi.c` `extract_sni`) adı okuyamaz ve bayrak yoksa pakete dokunmaz. Geliştirme bilgisayarında (Superonline, 2026-11-14) elle kurulan ClientHello ile ölçüldü: liste kipinde SNI ilk parçadayken discord.com 8/8 açıldı, ikinci parçadayken 8 denemenin 6'sı sıfırlandı. Yan etki: liste kipinde SNI'si okunamayan her bağlantıya (listede olmayan sitelerinki dahil) engel aşma uygulanır. Hiçbiri açık değilse başlatmaz.
 - Varsayılan (Chrome açık, Ayar 1, Yandex) = `-5 --set-ttl 5 --dns-addr 77.88.8.8 --dns-port 1253 --dnsv6-addr 2a02:6b8::feed:0ff --dnsv6-port 1253`.
 
 Çalışırken uygulama/DNS/profil değişirse motor durdurulup yeni komutla yeniden başlatılır ve "Değişiklik uygulandı. Açık tarayıcı ve uygulamaları kapatıp yeniden aç." notu çıkar.
@@ -85,6 +85,7 @@ KGate yönetici izniyle çalışır, bu yüzden dokunduğu dosyaların başka bi
 
 ## Sınırlar
 - Motor **programa göre süzemez**; liste yalnız alan adı listesidir. Tarayıcı açıkken her şeye uygulanır.
+- Bir uygulamayı kapatmak onu engellemez; yalnız onun alan adları listeden çıkar. Site engelsizse ya da engel her bağlantıda tutmuyorsa açılmaya devam eder.
 - DNS seçimi listeye bakmaz, bütün programları etkiler.
 - Discord sesi ve Roblox oyun trafiği UDP; alan adı listesi bunlara dokunmaz.
 - IPv6 DNS adresleri geliştirme bilgisayarında denenemedi.

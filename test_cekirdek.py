@@ -39,6 +39,7 @@ with tempfile.TemporaryDirectory() as d:
     a["uygulamalar"].append({"id": "ozel-1", "ad": "Tekrar", "tur": "alan", "alanlar": ["DISCORD.com", "https://x.y/z"], "acik": True})
     args = c.komut_uret(a, K, yol)
     assert args[-2:] == ["--blacklist", yol], args
+    assert args == TEMEL + ["--allow-no-sni", "--blacklist", yol], args  # liste kipinde SNI okunamayan paket de işlenir
     c.blacklist_yaz(a, K, yol)
     with open(yol, "rb") as f:
         ham = f.read()
@@ -50,6 +51,8 @@ with tempfile.TemporaryDirectory() as d:
 
 # 3. Bir tarayıcı açıksa liste verilmez (Edge tek başına da).
 assert "--blacklist" not in c.komut_uret(ac(ayar(), "edge", "discord"), K)
+assert "--allow-no-sni" not in c.komut_uret(ac(ayar(), "edge", "discord"), K) and "--allow-no-sni" not in TEMEL
+assert "--allow-no-sni" not in c.PROFIL_BAYRAKLARI  # katalogdan verilemez
 
 # 4. Hiçbir şey açık değil: başlatma reddedilir.
 for a in (ac(ayar(), ), ayar(uygulamalar=[])):

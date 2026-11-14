@@ -1,5 +1,10 @@
 # Değişiklik günlüğü
 
+## 1.2.1
+
+- Düzeltme: yalnız Discord (ya da yalnız alan adlı uygulamalar) açıkken Discord masaüstü uygulaması açılmıyordu. Liste kipinde motor artık `--allow-no-sni` ile çalışır: site adı (SNI) ilk TCP parçasında okunamayan bağlantılara da engel aşma uygulanır. "Her yerde" ve tarayıcı açıkken komut değişmedi.
+- Açıklama eklendi: bir uygulamayı kapatmak onu engellemez; KGate yalnız onun için engel aşmayı bırakır.
+
 ## 1.2.0
 
 - "En iyi ayarı bul" artık DNS'i de dener: seçili DNS hiçbir ayarla çalışmazsa Yandex, Quad9 ve Cloudflare sırayla, her biri Ayar 1-4 ile denenir; ilk çalışan çift seçilir.
