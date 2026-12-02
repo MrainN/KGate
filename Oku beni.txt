@@ -1,4 +1,4 @@
-KGate 1.2.1
+KGate 1.2.2
 
 KGate, açık kaynak GoodbyeDPI için küçük bir Windows arayüzüdür. GoodbyeDPI, bazı internet
 servis sağlayıcılarının kullandığı Derin Paket İnceleme (DPI) sistemlerini atlatmak için
@@ -9,7 +9,7 @@ Sıradan bir program gibi kurulum dosyasıyla kurulur.
 NASIL KURULUR
 
 1. KGate açıksa önce kapat: saatin yanındaki KGate simgesine sağ tıkla, "Çıkış" de.
-2. KGate-Kurulum-1.1.0.exe dosyasına çift tıkla.
+2. KGate-Kurulum-1.2.2.exe dosyasına çift tıkla.
 3. Windows "Bu uygulamanın cihazınızda değişiklik yapmasına izin vermek istiyor musunuz?"
    diye sorar. "Evet"e bas. KGate, C:\Program Files\KGate klasörüne kurulur.
 4. İstersen masaüstüne kısayol seçeneğini işaretle, "Kur"a bas. Sonunda "KGate'i başlat"
@@ -25,17 +25,17 @@ NASIL BAŞLATILIR
 1. Başlat menüsünde "KGate"e tıkla (ya da masaüstü kısayoluna çift tıkla).
 2. Windows izin sorarsa "Evet"e bas. Bu izin gerekli: motor internet trafiğine ancak bu izinle
    dokunabilir.
-3. Açılan pencerede soldaki büyük yuvarlak düğmeye bas. Turuncu olup "Açık — engeller aşılıyor"
+3. Açılan pencerede soldaki büyük yuvarlak düğmeye bas. Turuncu olup "Açık — motor çalışıyor"
    yazınca çalışıyor demektir. Kapatmak için aynı düğmeye tekrar bas.
 
 
 KUTULAR
 
-- Uygulamalar: Hangi uygulamalar için engel aşılsın, buradan seçersin. Bir tarayıcı (Chrome,
+- Uygulamalar: Motorun hangi uygulamalara uygulanacağını buradan seçersin. Bir tarayıcı (Chrome,
   Edge) açıksa bütün sitelere uygulanır. "Ekle" ile listeye başka uygulama ya da site ekleyebilirsin.
-  Bir uygulamayı kapatmak onu engellemez: KGate yalnız o uygulama için engel aşmayı bırakır.
+  Bir uygulamayı kapatmak onu engellemez: KGate yalnız o uygulama için motoru uygulamayı bırakır.
   İnternet sağlayıcın o siteyi her seferinde kesmiyorsa site yine açılabilir. KGate hiçbir siteyi
-  kapatmaz, yalnız engeli aşar.
+  engellemez; yalnız seçili ayarlarla motoru çalıştırır.
 - DNS: Site adreslerini kimin bulacağını seçersin. Önerilen Yandex'tir; bir şey bozulursa ona dön.
 
 Kutuya tıklayınca büyür, içindekiler görünür. Kapatmak için çarpıya, kutuya ya da Esc tuşuna bas.
@@ -47,7 +47,7 @@ Sağ üstteki güneş/ay düğmesi açık ve koyu görünüm arasında geçiş y
 - Bir ayarı değiştirdikten sonra açık tarayıcıyı ve uygulamaları kapatıp yeniden aç.
   Değişiklik ancak öyle etki eder.
 - Açıkken ana ekrandaki "Bağlantıyı sına" ile sitelerin gerçekten açılıp açılmadığına bakabilirsin.
-- Çalışmazsa: Ayarlar > "Engel aşma ayarı" bölümünde "En iyi ayarı bul"a bas. KGate Ayar 1-4'ü
+- Çalışmazsa: Ayarlar > "Motor ayarı" bölümünde "En iyi ayarı bul"a bas. KGate Ayar 1-4'ü
   kendisi dener, işe yarayanı seçip açık bırakır. Seçtiğin DNS hiçbir ayarla çalışmazsa Yandex,
   Quad9 ve Cloudflare'i de dener. Düğmenin altındaki "Hızı da ölç" açıksa (daha uzun sürer; her
   açılışta kapalı gelir) çalışan bir ayar bulunca bu üç DNS'in hızını da ölçer; biri belirgin
@@ -64,7 +64,7 @@ Sağ üstteki güneş/ay düğmesi açık ve koyu görünüm arasında geçiş y
 ANTİVİRÜS UYARISI
 
 Antivirüs programın KGate'i ya da içindeki WinDivert sürücüsünü şüpheli bulabilir. Bunun
-sebebi, motorun bir ağ sürücüsü kullanarak internet trafiğine müdahale etmesidir; engel aşma
+sebebi, motorun bir ağ sürücüsü kullanarak internet trafiğine müdahale etmesidir; GoodbyeDPI
 böyle çalışır. Dosyayı güvendiğin birinden aldıysan izin verebilirsin.
 
 
@@ -73,7 +73,7 @@ GÜVENLİK
 KGate çalışma dosyalarını C:\ProgramData\KGate klasöründe tutar ve bu klasörü kendisi korur:
 içine yalnız yönetici izniyle yazılabilir, böylece başka bir program motorun dosyalarını
 değiştiremez. KGate hiçbir yere veri göndermez ve hiçbir şey toplamaz. Bağlantı testi yalnız
-denenen sitelere (açık uygulamaların ilk adresi; yoksa discord.com ve www.roblox.com) sıradan bir
+denenen sitelere (açık uygulamaların ilk adresi; yoksa hazır listelerden birer adres) sıradan bir
 sayfa isteği gönderir ve sonucu kaydetmez. Seçtiğin DNS sağlayıcısı
 (ör. Yandex) girdiğin site adlarını görür; istemiyorsan DNS kutusundan "Yönlendirme yok"u seç.
 
@@ -104,6 +104,5 @@ Ayarlar > Teknik ayrıntılar > Hakkında ve lisanslar.
 
 YASAL UYARI
 
-KGate eğitim ve araştırma amacıyla yazılmıştır ve olduğu gibi, hiçbir garanti olmadan sunulur.
-Kullanımından doğan her türlü yasal sorumluluk kullanan kişiye aittir. Kullanan herkes,
-bulunduğu yerde geçerli yasalara uymaktan kendisi sorumludur.
+KGate olduğu gibi, hiçbir garanti olmadan sunulur. Yazılımı kullanma kararı ve bulunduğun
+yerde yürürlükteki yasalara uyma sorumluluğu tamamen kullanıcıya aittir.

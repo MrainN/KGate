@@ -57,6 +57,6 @@ These are pulled in by the Python runtime and PyInstaller. Their licence texts a
 
 ## Settings data
 
-The Turkey presets (Ayar 1–4, DNS ports) come from the scripts in the `goodbyedpi-0.2.3rc3-turkey` package. Domain lists: Discord from https://github.com/Delitefully/DiscordLists, Roblox from Roblox's own help article (both linked in `katalog.json`).
+The preset profiles (Ayar 1–4, DNS ports) are adapted from the community scripts in the `goodbyedpi-0.2.3rc3-turkey` package. Domain lists: Discord from https://github.com/Delitefully/DiscordLists, Roblox from Roblox's own help article (both linked in `katalog.json`).
 
 KGate is not affiliated with or endorsed by the authors of these projects, or by Discord, Roblox, Google or Microsoft.

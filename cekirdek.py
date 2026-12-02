@@ -23,7 +23,7 @@ from xml.sax.saxutils import escape
 
 AD = "KGate"        # ASCII kimlik: exe adı, ProgramData klasörü, görev adı, olay adı
 BASLIK = "KGate"    # ekranda görünen ad
-SURUM = "1.2.1"    # tek sürüm kaynağı: Hakkında, ayarlar alt bilgisi, exe sürüm bilgisi (derle.bat)
+SURUM = "1.2.2"    # tek sürüm kaynağı: Hakkında, ayarlar alt bilgisi, exe sürüm bilgisi (derle.bat)
 
 def yonetici_mi():
     try:
@@ -334,8 +334,8 @@ def motor_hazirla(kaynak=None, hedef=MOTOR):
         except OSError as e:
             if os.path.exists(gecici):
                 os.remove(gecici)
-            raise MotorHatasi(f"Motor dosyası güncellenemedi ({ad} kullanımda). Çalışan engel aşma "
-                              "programını durdurup uygulamayı yeniden aç; olmazsa bilgisayarı yeniden başlat.") from e
+            raise MotorHatasi(f"Motor dosyası güncellenemedi ({ad} kullanımda). Çalışan GoodbyeDPI "
+                              "ya da benzeri programı durdurup uygulamayı yeniden aç; olmazsa bilgisayarı yeniden başlat.") from e
     # Başlatmadan hemen önce son denetim: diskteki dosyalar gömülü olanlarla birebir aynı olmalı.
     for ad in MOTOR_DOSYALARI:
         if _sha256(os.path.join(hedef, ad)) != _sha256(os.path.join(kaynak, ad)):

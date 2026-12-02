@@ -1,5 +1,10 @@
 # Değişiklik günlüğü
 
+## 1.2.2
+
+- Arayüz ve belgelerdeki yazılar sadeleştirildi: "engel aşma" yerine motor/DPI atlatma dili (ör. "Açık — motor çalışıyor", "Motor ayarı"); belgelerde hazır uygulamaların adı geçmiyor. Programın çalışması değişmedi.
+- README: VPN açıklaması düzeltildi (DNS yönlendirmesi seçiliyse alan adı sorguları DNS sağlayıcısına gider), yasal uyarı sadeleştirildi.
+
 ## 1.2.1
 
 - Düzeltme: yalnız Discord (ya da yalnız alan adlı uygulamalar) açıkken Discord masaüstü uygulaması açılmıyordu. Liste kipinde motor artık `--allow-no-sni` ile çalışır: site adı (SNI) ilk TCP parçasında okunamayan bağlantılara da engel aşma uygulanır. "Her yerde" ve tarayıcı açıkken komut değişmedi.

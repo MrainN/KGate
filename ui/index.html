@@ -29,7 +29,7 @@
     <span class="logo" aria-hidden="true"><svg><use href="#s-guc" /></svg></span>
     <div>
       <h1>KGate</h1>
-      <p>Engellenen sitelere ve uygulamalara erişim</p>
+      <p>GoodbyeDPI için arayüz</p>
     </div>
   </div>
   <div class="ust-sol" id="ust-alt" hidden>
@@ -79,7 +79,7 @@
         <div class="p ikon" aria-hidden="true"><svg><use href="#s-uyg" /></svg></div>
         <div class="p baslik" aria-hidden="true">Uygulamalar</div>
         <div class="p ozet" id="o-uyg" aria-hidden="true"></div>
-        <div class="p ipucu" aria-hidden="true">Açık olanlarda engeller aşılır</div>
+        <div class="p ipucu" aria-hidden="true">Açık olanlara motor uygulanır</div>
         <div class="p ok" aria-hidden="true"><svg><use href="#s-sag" /></svg></div>
         <div class="icerik" id="i-uyg" inert>
           <button class="dugme birincil kucuk ekle-ac" id="ekle-ac"><svg><use href="#s-arti" /></svg>Ekle</button>
@@ -114,8 +114,8 @@
     <div class="ayar-izgara">
       <div class="sutun">
         <section class="grup">
-          <h2>Engel aşma ayarı</h2>
-          <div class="profiller" id="profiller" role="radiogroup" aria-label="Engel aşma ayarı"></div>
+          <h2>Motor ayarı</h2>
+          <div class="profiller" id="profiller" role="radiogroup" aria-label="Motor ayarı"></div>
           <div class="test">
             <div class="test-satir">
               <button class="dugme birincil" id="test-bul"><svg><use href="#s-ara" /></svg><span id="test-bul-yazi">En iyi ayarı bul</span></button>
@@ -136,7 +136,7 @@
         </section>
         <section class="grup">
           <h2>Başlangıç</h2>
-          <label class="anahtar-satir"><span>Windows açılınca başlat<small>Tepside başlar, engel aşmayı kendiliğinden açar</small></span>
+          <label class="anahtar-satir"><span>Windows açılınca başlat<small>Tepside başlar, motoru kendiliğinden açar</small></span>
             <input type="checkbox" role="switch" class="anahtar" id="otomatik"></label>
         </section>
         <section class="grup">
@@ -165,10 +165,10 @@
             <h3>Bilinmesi gerekenler</h3>
             <ul class="maddeler">
               <li>DNS seçimi listeye bakmaz, bütün programları etkiler.</li>
-              <li>Discord sesli sohbeti ve Roblox oyun içi bağlantısı bu listeye girmez.</li>
-              <li>Discord ve Roblox adres listeleri eksik olabilir.</li>
+              <li>Sesli sohbet ve oyun içi bağlantılar (UDP) bu listeye girmez.</li>
+              <li>Hazır uygulamaların adres listeleri eksik olabilir.</li>
               <li>Program bazında süzme yoktur; tarayıcı açıkken tüm sitelere uygulanır.</li>
-              <li>Bir uygulamayı kapatmak onu engellemez; yalnız KGate onun için engel aşmaz. Site kendiliğinden açılıyorsa açılmaya devam eder.</li>
+              <li>Bir uygulamayı kapatmak onu engellemez; yalnız KGate ona motoru uygulamaz. Site kendiliğinden açılıyorsa açılmaya devam eder.</li>
               <li>Değişiklikten sonra açık tarayıcıyı kapatıp yeniden açman gerekebilir.</li>
             </ul>
             <button class="dugme ikincil kucuk" id="hakkinda-ac">Hakkında ve lisanslar<svg><use href="#s-sag" /></svg></button>
@@ -183,7 +183,7 @@
   <section class="gorunum hakkinda" id="hakkinda" aria-label="Hakkında ve lisanslar" hidden inert>
     <div class="hakkinda-sol kaydir">
       <p class="surum-hak" id="surum-hak"></p>
-      <p>KGate, aşağıdaki açık kaynak projeleri kullanan bir arayüzdür. Engel aşma motoru KGate'in yazarına ait değildir; değiştirilmeden gömülüdür.</p>
+      <p>KGate, aşağıdaki açık kaynak projeleri kullanan bir arayüzdür. DPI atlatma motoru KGate'in yazarına ait değildir; değiştirilmeden gömülüdür.</p>
       <ul class="maddeler">
         <li><b>GoodbyeDPI</b> v0.2.3rc3 — ValdikSS — Apache License 2.0 — github.com/ValdikSS/GoodbyeDPI</li>
         <li><b>WinDivert</b> 2.2 — basil00 — GNU LGPL v3 — kaynak kodu: github.com/basil00/WinDivert</li>
@@ -191,7 +191,7 @@
         <li>Arayüz: pywebview (Roman Sirokov, BSD 3-Clause), Microsoft WebView2 SDK (Microsoft, BSD 3-Clause), Python.NET ve clr-loader (MIT), Bottle (MIT), proxy_tools (MIT), typing_extensions (PSF), pystray (Moses Palmér, LGPL v3), Pillow (MIT-CMU), Python (PSF)</li>
         <li>Paketleme sırasında exe'ye girenler: six (MIT), cffi (MIT-0), pycparser (BSD 3-Clause), packaging (Apache 2.0 / BSD 2-Clause), setuptools (MIT), OpenSSL (Apache 2.0), libffi (MIT), PyInstaller önyükleyicisi (GPL v2 + önyükleyici istisnası), Microsoft Visual C++ çalışma zamanı</li>
         <li>Pencere, Windows'un kendi Microsoft Edge WebView2 bileşeniyle çizilir.</li>
-        <li>Türkiye için ayar önerileri goodbyedpi-0.2.3rc3-turkey paketindeki betiklerden alınmıştır.</li>
+        <li>Hazır parametre profilleri topluluk tarafından paylaşılan açık kaynak GoodbyeDPI yapılandırmalarından uyarlanmıştır (ayrıntı: THIRD-PARTY-NOTICES.md).</li>
       </ul>
     </div>
     <div class="hakkinda-sag">

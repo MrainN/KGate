@@ -1,6 +1,6 @@
 # KGate
 
-Açık kaynak [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) için tek pencerelik bir Windows arayüzü. GoodbyeDPI, bazı internet servis sağlayıcılarının kullandığı Derin Paket İnceleme (DPI) sistemlerini atlatmak için tasarlanmış bir araçtır. KGate, motoru komut satırıyla uğraşmadan doğru ayarlarla açıp kapatmayı sağlar. KGate bir VPN değildir; trafiğin başka bir sunucu üzerinden geçmez. Sıradan bir program gibi kurulum dosyasıyla kurulur.
+Açık kaynak [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) için tek pencerelik bir Windows arayüzü. GoodbyeDPI, bazı internet servis sağlayıcılarının kullandığı Derin Paket İnceleme (DPI) sistemlerini atlatmak için tasarlanmış bir araçtır. KGate, motoru komut satırıyla uğraşmadan doğru ayarlarla açıp kapatmayı sağlar. KGate bir VPN değildir; veri trafiğini uzak bir sunucu üzerinden tünellemez (DNS yönlendirmesi seçiliyse yalnız alan adı sorguları seçilen DNS sağlayıcısına gider). Sıradan bir program gibi kurulum dosyasıyla kurulur.
 
 *English summary below.*
 
@@ -17,7 +17,7 @@ Açık kaynak [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) için tek pen
 ## Ne yapar
 
 - Büyük yuvarlak düğmeyle DPI atlatmayı (GoodbyeDPI motorunu) açar ve kapatır. Pencereyi kapatınca saatin yanındaki simgede çalışmaya devam eder.
-- **Uygulamalar:** "Her yerde" ya da bir tarayıcı açıksa bütün sitelere uygulanır. Yalnız Discord / Roblox gibi uygulamalar açıksa yalnız onların adreslerine uygulanır. Kendi uygulamanı ya da siteni ekleyebilirsin.
+- **Uygulamalar:** "Her yerde" ya da bir tarayıcı açıksa bütün sitelere uygulanır. Seçili alan adı listesi etkinse işlem yalnız tanımlanan alan adlarına uygulanır. Kendi uygulamanı ya da siteni ekleyebilirsin.
 - **DNS:** Site adreslerini kimin bulacağını seçersin (önerilen: Yandex). Windows'un ağ ayarlarına dokunulmaz.
 - **En iyi ayarı bul:** Dört hazır motor ayarını (Ayar 1–4) sırayla dener, işe yarayanı seçip açık bırakır.
 - **Bağlantıyı sına:** Motor açıkken sitelerin gerçekten açılıp açılmadığına bakar.
@@ -30,12 +30,12 @@ Kurulum dosyasını bu deponun **Releases** bölümünden indir: `KGate-Kurulum-
 
 1. KGate açıksa tepsiden Çıkış de. `KGate-Kurulum-<sürüm>.exe`'ye çift tıkla, Windows izin isterse **Evet**'e bas ve kur (`C:\Program Files\KGate`).
 2. Başlat menüsünden **KGate**'i aç. Windows izin isterse **Evet**'e bas.
-3. Soldaki büyük düğmeye bas. Turuncu olup "Açık — engeller aşılıyor" yazınca çalışıyor demektir.
+3. Soldaki büyük düğmeye bas. Turuncu olup "Açık — motor çalışıyor" yazınca çalışıyor demektir.
 4. Açık olan tarayıcıyı ve uygulamaları kapatıp yeniden aç.
 
-- **Her yerde** (Uygulamalar kutusunda) açıksa her siteye uygulanır; kapatıp yalnız Discord'u açarsan yalnız Discord'a uygulanır.
+- **Her yerde** (Uygulamalar kutusunda) açıksa her siteye uygulanır; kapatıp yalnız bir uygulamayı açarsan yalnız onun adreslerine uygulanır.
 - **DNS** kutusundan sağlayıcı seçebilirsin. Bir şey bozulursa Yandex'e dön.
-- Siteler açılmıyorsa **Ayarlar > Engel aşma ayarı > En iyi ayarı bul**'a bas. Bulamazsa DNS'i değiştirip yeniden dene. Ayar 1–4'ü elle de seçebilirsin; "Çalışan ayara dön" varsayılana döndürür.
+- Siteler açılmıyorsa **Ayarlar > Motor ayarı > En iyi ayarı bul**'a bas. Bulamazsa DNS'i değiştirip yeniden dene. Ayar 1–4'ü elle de seçebilirsin; "Çalışan ayara dön" varsayılana döndürür.
 - Her ayar değişikliğinden sonra açık tarayıcıyı kapatıp yeniden aç.
 
 ## Sık sorulanlar
@@ -55,7 +55,7 @@ Kurulum dosyasını bu deponun **Releases** bölümünden indir: `KGate-Kurulum-
 ## Gizlilik
 
 - KGate'te telemetri yok; hiçbir yere kullanım verisi göndermez, hiçbir şey toplamaz.
-- **Bağlantı testi** ("En iyi ayarı bul" ve "Bağlantıyı sına") yalnız şu adreslere bağlanır: açık olan alan adlı uygulamaların (Discord, Roblox, kendi eklediklerin) her birinin listedeki ilk adresi, en çok 3 adres; "Her yerde" ya da bir tarayıcı açıksa veya başka adres yoksa `discord.com` ve `www.roblox.com`. Her adrese sertifikası doğrulanan bir HTTPS bağlantısı üzerinden sıradan bir `GET /` isteği gider (genel bir tarayıcı kimliğiyle; KGate'e özgü bir bilgi yok). Sonuç (açıldı/açılmadı) yalnız bellekte tutulur, diske yazılmaz.
+- **Bağlantı testi** ("En iyi ayarı bul" ve "Bağlantıyı sına") yalnız şu adreslere bağlanır: açık olan alan adlı uygulamaların (hazır listeler ve kendi eklediklerin) her birinin listedeki ilk adresi, en çok 3 adres; "Her yerde" ya da bir tarayıcı açıksa veya başka adres yoksa hazır listelerden birer adres (en çok 2). Her adrese sertifikası doğrulanan bir HTTPS bağlantısı üzerinden sıradan bir `GET /` isteği gider (genel bir tarayıcı kimliğiyle; KGate'e özgü bir bilgi yok). Sonuç (açıldı/açılmadı) yalnız bellekte tutulur, diske yazılmaz.
 - Seçtiğin **DNS sağlayıcısı** (ör. Yandex) ziyaret ettiğin sitelerin adlarını görür. İstemiyorsan DNS kutusunda "Yönlendirme yok"u seç.
 
 ## Güvenlik
@@ -74,7 +74,7 @@ KGate yönetici izniyle çalıştığı için dokunduğu dosyaların başka bir 
 - Bilgisayarda zararlı bir program zaten yönetici haklarıyla çalışıyorsa hiçbir uygulama kendini ona karşı koruyamaz.
 - `KGate.exe` ve `WinDivert.dll`, `goodbyedpi.exe` imzasızdır; `WinDivert64.sys` sürücüsü imzalıdır. İndirdiğin exe'nin bu depodan derlendiğini imzadan anlayamazsın; emin olmak istiyorsan kaynaktan derle.
 - Seçilen DNS sağlayıcısı ziyaret edilen alan adlarını görür.
-- Motor programa göre süzemez: tarayıcı ya da "Her yerde" açıkken bütün trafiğe uygulanır. Discord sesli sohbeti ve Roblox oyun içi trafiği (UDP) adres listesine girmez.
+- Motor programa göre süzemez: tarayıcı ya da "Her yerde" açıkken bütün trafiğe uygulanır. Sesli sohbet ve oyun içi trafik (UDP) adres listesine girmez.
 - Bağlantı testi Windows'un sertifika deposuna güvenir. Windows bazı kök sertifikaları ancak gerektiğinde indirir; nadiren, açılan bir site "açılmadı" görünebilir.
 
 Ayrıntılı tasarım: [OKUBENI.md](OKUBENI.md) ("Güvenlik" bölümü).
@@ -98,27 +98,27 @@ Sürüm tek yerde: `cekirdek.py` içindeki `SURUM`. Değişiklikler: [CHANGELOG.
 - KGate kaynak kodu: MIT ([LICENSE](LICENSE)).
 - DPI atlatma motoru KGate'in eseri değildir; değiştirilmeden gömülüdür: **GoodbyeDPI** v0.2.3rc3 (ValdikSS, Apache-2.0) ve **WinDivert** 2.2 (basil00, LGPLv3).
 - Arayüz kütüphaneleri: pywebview, pystray, Pillow, Python.NET, clr-loader, Bottle, proxy_tools, typing_extensions ve diğerleri; Microsoft Edge WebView2.
-- Türkiye için ayar önerileri `goodbyedpi-0.2.3rc3-turkey` paketindeki betiklerden alınmıştır.
+- Hazır parametre profilleri topluluk tarafından paylaşılan açık kaynak GoodbyeDPI yapılandırmalarından uyarlanmıştır.
 
 Tam liste, kaynak adresleri ve LGPL bileşenlerinin kaynak kodunun nereden alınacağı: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Lisans metinleri `motor\licenses\` içinde ve uygulamada: Ayarlar > Teknik ayrıntılar > Hakkında ve lisanslar.
 
 ## Yasal uyarı
 
-KGate eğitim ve araştırma amacıyla, ağ trafiği ve DPI sistemleri üzerine bilgi paylaşımı için yazılmıştır ve olduğu gibi, hiçbir garanti olmadan sunulur. Kullanıp kullanmamak kullanıcının kendi seçimidir; kullanımından doğan her türlü yasal sorumluluk kullanan kişiye aittir. Kullanan herkes, bulunduğu yerde geçerli yasalara uymaktan kendisi sorumludur.
+KGate olduğu gibi, hiçbir garanti olmadan sunulur. Yazılımı kullanma kararı ve bulunduğun yerde yürürlükteki yasalara uyma sorumluluğu tamamen kullanıcıya aittir.
 
 ---
 
 ## English
 
-KGate is a small Windows front end for [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI), a tool designed to circumvent Deep Packet Inspection (DPI) systems used by some internet service providers. It is not a VPN. It bundles the open-source [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) engine unmodified and starts/stops it with the right flags from a single window and a tray icon. Installed with a regular setup program. The interface is in Turkish.
+KGate is a small Windows front end for [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI), a tool designed to circumvent Deep Packet Inspection (DPI) systems used by some internet service providers. It is not a VPN: it does not tunnel your traffic through a remote server (if DNS redirection is selected, domain name lookups go to the chosen DNS provider). It bundles the open-source [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) engine unmodified and starts/stops it with the right flags from a single window and a tray icon. Installed with a regular setup program. The interface is in Turkish.
 
 **Download:** get `KGate-Kurulum-<version>.exe` from this repository's **Releases** page, run it (it installs to `C:\Program Files\KGate`), open KGate from the Start menu, answer **Yes** to the administrator prompt and press the big button. Uninstall from Windows Settings > Apps.
 
-**Features:** app list ("Her yerde" = everywhere, browsers, or only Discord/Roblox domains), DNS provider choice, four engine presets (Ayar 1–4), **"En iyi ayarı bul"** (tries the presets one by one and keeps the first that works) and **"Bağlantıyı sına"** (checks whether sites open with the current settings).
+**Features:** app list ("Her yerde" = everywhere, browsers, or only the domains of selected apps), DNS provider choice, four engine presets (Ayar 1–4), **"En iyi ayarı bul"** (tries the presets one by one and keeps the first that works) and **"Bağlantıyı sına"** (checks whether sites open with the current settings).
 
 **FAQ:** Antivirus/SmartScreen may warn because the exe is unsigned and the engine uses a network driver (WinDivert). Administrator rights are required to load that driver. Reopen your browser after changing settings. 64-bit Windows 10/11 only; needs Microsoft Edge WebView2 (normally preinstalled).
 
-**Privacy:** no telemetry. The connection test contacts only the hosts it tests (the first domain of each enabled domain-list app, at most 3; otherwise `discord.com` and `www.roblox.com`), sending a plain `GET /` with a generic User-Agent over a certificate-verified HTTPS connection; results are kept in memory only. The DNS provider you choose sees the domain names you visit.
+**Privacy:** no telemetry. The connection test contacts only the hosts it tests (the first domain of each enabled domain-list app, at most 3; otherwise one domain from each built-in list, 2 in total), sending a plain `GET /` with a generic User-Agent over a certificate-verified HTTPS connection; results are kept in memory only. The DNS provider you choose sees the domain names you visit.
 
 **Security:** working files live in `C:\ProgramData\KGate`, re-locked on every start (Administrators/SYSTEM full, Users read-only); junctions/symlinks are refused; engine files are hash-checked before each start; the engine command line is built only from a fixed flag list and validated values; no shell is used. Not protected against malware that already has administrator rights. The exe, `goodbyedpi.exe` and `WinDivert.dll` are unsigned (the WinDivert driver is signed). Details: [OKUBENI.md](OKUBENI.md) (Turkish).
 
@@ -126,4 +126,4 @@ KGate is a small Windows front end for [GoodbyeDPI](https://github.com/ValdikSS/
 
 **Licences:** KGate source code is MIT ([LICENSE](LICENSE)). GoodbyeDPI (Apache-2.0) and WinDivert (LGPLv3) are third-party and bundled unmodified; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-**Legal notice:** written for educational and research purposes, provided as-is, without warranty. Using it is your own choice; all legal responsibility arising from its use lies with the user. You are responsible for complying with the laws that apply to you.
+**Legal notice:** provided as-is, without warranty. The decision to use it and the responsibility for complying with the laws that apply to you lie entirely with the user.

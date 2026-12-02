@@ -129,7 +129,7 @@ $('#test-iptal').addEventListener('click', () => cagir('test_iptal'));
 const YAZILAR = {
   kapali: ['Kapalı', 'Açmak için düğmeye bas', 'Aç'],
   basliyor: ['Başlatılıyor…', 'Bir saniye', 'Durdur'],
-  acik: ['Açık — engeller aşılıyor', 'Kapatmak için düğmeye bas', 'Kapat'],
+  acik: ['Açık — motor çalışıyor', 'Kapatmak için düğmeye bas', 'Kapat'],
 };
 
 let notZamani = 0;
