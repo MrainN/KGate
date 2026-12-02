@@ -2,13 +2,13 @@
 
 ## 1.2.2
 
-- Arayüz ve belgelerdeki yazılar sadeleştirildi: "engel aşma" yerine motor/DPI atlatma dili (ör. "Açık — motor çalışıyor", "Motor ayarı"); belgelerde hazır uygulamaların adı geçmiyor. Programın çalışması değişmedi.
+- Arayüz ve belge metinleri güncellendi. Programın çalışması değişmedi.
 - README: VPN açıklaması düzeltildi (DNS yönlendirmesi seçiliyse alan adı sorguları DNS sağlayıcısına gider), yasal uyarı sadeleştirildi.
 
 ## 1.2.1
 
-- Düzeltme: yalnız Discord (ya da yalnız alan adlı uygulamalar) açıkken Discord masaüstü uygulaması açılmıyordu. Liste kipinde motor artık `--allow-no-sni` ile çalışır: site adı (SNI) ilk TCP parçasında okunamayan bağlantılara da engel aşma uygulanır. "Her yerde" ve tarayıcı açıkken komut değişmedi.
-- Açıklama eklendi: bir uygulamayı kapatmak onu engellemez; KGate yalnız onun için engel aşmayı bırakır.
+- Düzeltme: yalnız alan adlı uygulamalar açıkken bazı masaüstü uygulamaları bağlanamıyordu. Liste kipinde motor artık `--allow-no-sni` ile çalışır: site adı (SNI) ilk TCP parçasında okunamayan bağlantılara da motor uygulanır. "Her yerde" ve tarayıcı açıkken komut değişmedi.
+- Açıklama eklendi: bir uygulamayı kapatmak onu engellemez; KGate yalnız onun için motoru uygulamayı bırakır.
 
 ## 1.2.0
 
@@ -31,8 +31,8 @@
 İlk yayın.
 
 - Tek pencereden açılıp kapanan, tepside duran GoodbyeDPI arayüzü (motor v0.2.3rc3, değiştirilmeden gömülü).
-- Uygulama listesi ("Her yerde", tarayıcılar, Discord, Roblox, kendi eklediklerin) ve DNS seçimi.
-- Dört hazır engel aşma ayarı (Ayar 1–4) ve bunları kendisi deneyen "En iyi ayarı bul".
+- Uygulama listesi ("Her yerde", tarayıcılar, hazır uygulamalar, kendi eklediklerin) ve DNS seçimi.
+- Dört hazır motor ayarı (Ayar 1–4) ve bunları kendisi deneyen "En iyi ayarı bul".
 - Ana ekranda "Bağlantıyı sına": motor açıkken sitelerin gerçekten açılıp açılmadığına bakar.
 - Açık ve koyu tema, "Windows açılınca başlat".
 - Korumalı veri klasörü (`C:\ProgramData\KGate`), katalog ve ayar doğrulama.
