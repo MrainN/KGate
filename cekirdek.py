@@ -23,7 +23,7 @@ from xml.sax.saxutils import escape
 
 AD = "KGate"        # ASCII kimlik: exe adı, ProgramData klasörü, görev adı, olay adı
 BASLIK = "KGate"    # ekranda görünen ad
-SURUM = "1.2.2"    # tek sürüm kaynağı: Hakkında, ayarlar alt bilgisi, exe sürüm bilgisi (derle.bat)
+SURUM = "1.2.3"    # tek sürüm kaynağı: Hakkında, ayarlar alt bilgisi, exe sürüm bilgisi (derle.bat)
 
 def yonetici_mi():
     try:
@@ -507,7 +507,7 @@ def komut_uret(ayarlar, katalog, blacklist_yolu=BLACKLIST):
         args += ["--dnsv6-addr", dns["v6"], "--dnsv6-port", str(dns["v6_port"])]
     tum, _ = kapsam(ayarlar, katalog)
     if not tum:
-        # Büyük ClientHello (Chromium/Electron, ör. Discord uygulaması) iki TCP parçasına bölünür; site adı
+        # Büyük ClientHello (Chromium/Electron tabanlı uygulamalar) iki TCP parçasına bölünür; site adı
         # (SNI) ikinci parçada kalırsa motor adı okuyamaz ve --allow-no-sni yoksa pakete hiç dokunmaz.
         # Bayrak buradan, sabit olarak eklenir; katalogdan gelemez (PROFIL_BAYRAKLARI'nda yok).
         args += ["--allow-no-sni", "--blacklist", blacklist_yolu]
@@ -563,7 +563,7 @@ def baglanti_dene(host, sure=4):
 
 def test_hedefleri(ayarlar, katalog):
     """Denenecek adresler (en çok 3): açık her alan adlı uygulamanın ilk adresi; tüm siteler kapsamında
-    (Her yerde ya da tarayıcı açık) ya da başka hedef yoksa discord.com ve www.roblox.com."""
+    (Her yerde ya da tarayıcı açık) ya da başka hedef yoksa TEST_YEDEK (hazır listelerden birer adres)."""
     acik = [u for u in uygulamalar(ayarlar, katalog) if u.get("acik")]
     hedefler = []
     if not any(u.get("tur") == "tarayici" for u in acik):

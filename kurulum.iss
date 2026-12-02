@@ -4,8 +4,8 @@
 ; "Windows açılınca başlat" görevini kurulum kurmaz; uygulamadaki anahtar kurar (yalnız 1.0.0 görevi taşınır).
 
 ; 6.6.0: silme junction/symlink izlemez (reparse denetimi); 6.7.0: RedirectionGuard. Eski derleyiciyle derlenmez.
-#if Ver < EncodeVer(6,6,0)
-  #error Inno Setup 6.6.0 ya da yenisi gerekli
+#if Ver < EncodeVer(6,7,0)
+  #error Inno Setup 6.7.0 ya da yenisi gerekli
 #endif
 #ifndef AD
   #define AD "KGate"

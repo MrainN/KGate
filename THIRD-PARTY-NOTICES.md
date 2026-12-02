@@ -44,19 +44,19 @@ If an upstream location is unavailable, the corresponding source can be requeste
 
 The window itself is drawn by **Microsoft Edge WebView2 Runtime**, which is part of Windows 10/11 and is not included in KGate.
 
-### Also inside the executable, without a separate licence file yet
+### Also inside the executable (runtime)
 
-These are pulled in by the Python runtime and PyInstaller. Their licence texts are not yet included in `motor/licenses/`; this is a known gap to close in a later release.
+These are pulled in by the Python runtime and PyInstaller. Since 1.2.3 the OpenSSL, libffi and PyInstaller texts are in `motor/licenses/` (`LICENSE-openssl.txt`, `LICENSE-libffi.txt`, `LICENSE-pyinstaller.txt`). The Visual C++ runtime is redistributed under Microsoft's redistributable terms, which do not require shipping a licence text.
 
 | Component | Licence | Upstream |
 |---|---|---|
-| OpenSSL 3.5 (`libssl-3-x64.dll`, `libcrypto-3-x64.dll`) | Apache License 2.0 (same text as `LICENSE-goodbyedpi.txt`) | https://www.openssl.org/ |
+| OpenSSL 3.5 (`libssl-3-x64.dll`, `libcrypto-3-x64.dll`) | Apache License 2.0 (`LICENSE-openssl.txt`) | https://www.openssl.org/ |
 | libffi (`libffi-8.dll`) | MIT | https://github.com/libffi/libffi |
 | PyInstaller bootloader | GNU GPL v2 with the bootloader exception (allows distributing programs built with it under any licence) | https://github.com/pyinstaller/pyinstaller |
 | Microsoft Visual C++ runtime (`VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`) | Microsoft redistributable licence | https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist |
 
 ## Settings data
 
-The preset profiles (Ayar 1–4, DNS ports) are adapted from the community scripts in the `goodbyedpi-0.2.3rc3-turkey` package. Domain lists: Discord from https://github.com/Delitefully/DiscordLists, Roblox from Roblox's own help article (both linked in `katalog.json`).
+The preset profiles (Ayar 1–4, DNS ports) are adapted from community-shared open-source GoodbyeDPI configurations. The sources of the built-in domain lists are linked in `katalog.json` (`kaynak` field).
 
-KGate is not affiliated with or endorsed by the authors of these projects, or by Discord, Roblox, Google or Microsoft.
+KGate is not affiliated with or endorsed by the authors of these projects, or by the owners of the apps and services in the built-in lists, Google or Microsoft.

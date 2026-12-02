@@ -26,7 +26,7 @@ def ac(a, *kimlikler):
     return a
 
 
-# 1. Varsayılan ayar = turkey_dnsredir.cmd:15 ile birebir aynı.
+# 1. Varsayılan ayar = beklenen TEMEL bayraklarıyla birebir aynı.
 a = ayar()
 assert c.komut_uret(a, K) == TEMEL, c.komut_uret(a, K)
 assert c.komut_metni(a, K) == "goodbyedpi.exe " + " ".join(TEMEL)
@@ -527,7 +527,7 @@ except RuntimeError:
     assert (m.profil, m.dns, m.acik) == ("p1", "quad9", True)
 
 # 22. Gerçek ağ: normalde açık bir adrese bağlantı (çevrimdışıysa atlanır).
-# example.com değil: kök sertifikası bu PC'nin Windows deposunda yok (Windows kökleri ihtiyaç oldukça indirir,
+# example.com değil: kök sertifikası geliştirme bilgisayarının Windows deposunda yok (Windows kökleri ihtiyaç oldukça indirir,
 # OpenSSL yalnız depoda olanı görür) ve doğrulama bilerek açık. Bu sınır OKUBENI'de "Hata nerede çıkabilir"de.
 try:
     socket_ok = bool(__import__("socket").getaddrinfo("www.microsoft.com", 443))
@@ -549,7 +549,7 @@ with tempfile.TemporaryDirectory() as d:
     assert c.korumali_konum_mu(os.path.join(uyg, "yok.exe")) is False
     assert c.korumali_konum_mu(r"\\sunucu\pay\KGate.exe") is False
 
-    # Sahte ACL: kök (C:\) gerçek SDDL'i, diğer her şey Program Files altındaki gibi (bu PC'den alındı).
+    # Sahte ACL: kök (C:\) gerçek SDDL'i, diğer her şey Program Files altındaki gibi (geliştirme bilgisayarından alındı).
     TI = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
     KOK_SDDL = (f"O:{TI}D:PAI(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;BU)(A;OICIIO;SDGXGWGR;;;AU)"
                 "(A;;LC;;;AU)(A;;0x1000a1;;;S-1-15-3-65536-1)")
@@ -598,7 +598,7 @@ assert c.gorev_oku(c.gorev_xml(r"C:\Program Files\KGate\KGate.exe", "--tray", "P
 assert c.gorev_oku(c.gorev_xml(r'"C:\a & b\K.exe"', "--tray", "x")) == (r"C:\a & b\K.exe", "--tray")
 iki = c.gorev_xml("a.exe", "", "x").replace("</Exec>", "</Exec><Exec><Command>b.exe</Command></Exec>")
 assert c.gorev_oku(iki) is None and c.gorev_oku("bozuk <xml") is None and c.gorev_oku("") is None
-# Gerçek "schtasks /Query /TN KGate /XML" çıktısının biçimi (bu PC'den, kişisel SID/ad değiştirildi): bildirim UTF-16
+# Gerçek "schtasks /Query /TN KGate /XML" çıktısının biçimi (geliştirme bilgisayarından, kişisel SID/ad değiştirildi): bildirim UTF-16
 # der ama baytlar OEM kod sayfasında (Türkçe Windows'ta cp857), satır sonları \r\r\n, UserId Türkçe harfli.
 GERCEK_XML = "\r\r\n".join((
     '<?xml version="1.0" encoding="UTF-16"?>',

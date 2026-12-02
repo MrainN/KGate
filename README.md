@@ -19,7 +19,7 @@ Açık kaynak [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) için tek pen
 - Büyük yuvarlak düğmeyle DPI atlatmayı (GoodbyeDPI motorunu) açar ve kapatır. Pencereyi kapatınca saatin yanındaki simgede çalışmaya devam eder.
 - **Uygulamalar:** "Her yerde" ya da bir tarayıcı açıksa bütün sitelere uygulanır. Seçili alan adı listesi etkinse işlem yalnız tanımlanan alan adlarına uygulanır. Kendi uygulamanı ya da siteni ekleyebilirsin.
 - **DNS:** Site adreslerini kimin bulacağını seçersin (önerilen: Yandex). Windows'un ağ ayarlarına dokunulmaz.
-- **En iyi ayarı bul:** Dört hazır motor ayarını (Ayar 1–4) sırayla dener, işe yarayanı seçip açık bırakır.
+- **En iyi ayarı bul:** Dört hazır motor ayarını (Ayar 1–4) sırayla dener, işe yarayanı seçip açık bırakır. Seçili DNS hiçbir ayarla çalışmazsa Yandex, Quad9 ve Cloudflare'i de dener. İsteğe bağlı "Hızı da ölç" ile daha hızlı DNS'i de seçebilir.
 - **Bağlantıyı sına:** Motor açıkken sitelerin gerçekten açılıp açılmadığına bakar.
 
 ## İndir
@@ -35,7 +35,7 @@ Kurulum dosyasını bu deponun **Releases** bölümünden indir: `KGate-Kurulum-
 
 - **Her yerde** (Uygulamalar kutusunda) açıksa her siteye uygulanır; kapatıp yalnız bir uygulamayı açarsan yalnız onun adreslerine uygulanır.
 - **DNS** kutusundan sağlayıcı seçebilirsin. Bir şey bozulursa Yandex'e dön.
-- Siteler açılmıyorsa **Ayarlar > Motor ayarı > En iyi ayarı bul**'a bas. Bulamazsa DNS'i değiştirip yeniden dene. Ayar 1–4'ü elle de seçebilirsin; "Çalışan ayara dön" varsayılana döndürür.
+- Siteler açılmıyorsa **Ayarlar > Motor ayarı > En iyi ayarı bul**'a bas. Bulamazsa DNS kutusundan başka bir sağlayıcı seçip yeniden dene. Ayar 1–4'ü elle de seçebilirsin; "Çalışan ayara dön" varsayılana döndürür.
 - Her ayar değişikliğinden sonra açık tarayıcıyı kapatıp yeniden aç.
 
 ## Sık sorulanlar
@@ -67,7 +67,7 @@ KGate yönetici izniyle çalıştığı için dokunduğu dosyaların başka bir 
 - Motor dosyaları başlatmadan hemen önce exe'ye gömülü olanlarla özet (SHA-256) karşılaştırmasından geçer.
 - Motorun komut satırı yalnız sabit bir bayrak listesinden, doğrulanmış IP/port değerlerinden ve katı bir desenden geçen alan adlarından kurulur. Hiçbir komut kabuk (shell) üzerinden çalıştırılmaz; sistem araçları tam yollarıyla çağrılır.
 - Pencere exe'nin içindeki sayfayı gösterir, ağdan bir şey yüklemez; geliştirici araçları ve indirme kapalı.
-- "Windows açılınca başlat", exe'nin korumalı klasördeki kopyasını çalıştırır.
+- "Windows açılınca başlat", kurulu exe'yi (`C:\Program Files\KGate`) doğrudan çalıştırır; exe korumalı bir klasörde değilse bu anahtar açılmaz.
 - Bağlantı testinde sertifika doğrulaması hiçbir zaman kapatılmaz.
 
 **Korunmayanlar (dürüst sınırlar):**
@@ -89,7 +89,7 @@ derle.bat
 
 `derle.bat`, kişisel yolların exe'ye girmemesi için her şeyi `C:\gdpi-build` içinde derler (kendi sanal ortamını kurar; pywebview, pystray, Pillow, PyInstaller). Kurulum dosyası için [Inno Setup 6](https://jrsoftware.org/isinfo.php) gerekir (`winget install JRSoftware.InnoSetup`). Çıktı: `dist\KGate-Kurulum-<sürüm>.exe` (PyInstaller onedir + Inno Setup).
 
-Testler: `.venv\Scripts\python test_cekirdek.py` (yönetici izni gerekmez; bir test internet varsa gerçek bir HTTPS bağlantısı dener, yoksa atlar). Geliştirme kipi: `.venv\Scripts\python arayuz.py --yonetici-yok` (yönetici izni istemez, ayrı veri klasörü kullanır; motor bu kipte başlayamaz).
+Testler (`derle.bat` bir kez çalıştıktan sonra): `C:\gdpi-build\venv\Scripts\python test_cekirdek.py` (yönetici izni gerekmez; bir test internet varsa gerçek bir HTTPS bağlantısı dener, yoksa atlar). Geliştirme kipi: `C:\gdpi-build\venv\Scripts\python arayuz.py --yonetici-yok` (yönetici izni istemez, ayrı veri klasörü kullanır; motor bu kipte başlayamaz).
 
 Sürüm tek yerde: `cekirdek.py` içindeki `SURUM`. Değişiklikler: [CHANGELOG.md](CHANGELOG.md).
 
@@ -122,7 +122,7 @@ KGate is a small Windows front end for [GoodbyeDPI](https://github.com/ValdikSS/
 
 **Security:** working files live in `C:\ProgramData\KGate`, re-locked on every start (Administrators/SYSTEM full, Users read-only); junctions/symlinks are refused; engine files are hash-checked before each start; the engine command line is built only from a fixed flag list and validated values; no shell is used. Not protected against malware that already has administrator rights. The exe, `goodbyedpi.exe` and `WinDivert.dll` are unsigned (the WinDivert driver is signed). Details: [OKUBENI.md](OKUBENI.md) (Turkish).
 
-**Build from source:** Python 3.13 on 64-bit Windows, plus Inno Setup 6, run `derle.bat`; it builds in `C:\gdpi-build` so no personal paths end up in the exe. Tests: `.venv\Scripts\python test_cekirdek.py`.
+**Build from source:** Python 3.13 on 64-bit Windows, plus Inno Setup 6, run `derle.bat`; it builds in `C:\gdpi-build` so no personal paths end up in the exe. Tests (after one `derle.bat` run): `C:\gdpi-build\venv\Scripts\python test_cekirdek.py`.
 
 **Licences:** KGate source code is MIT ([LICENSE](LICENSE)). GoodbyeDPI (Apache-2.0) and WinDivert (LGPLv3) are third-party and bundled unmodified; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 

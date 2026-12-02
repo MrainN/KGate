@@ -644,7 +644,7 @@ class Uygulama:
         if not acik or not basladi:
             return basladi
         iptal.wait(2)
-        c.dns_temizle()  # motor otururken önbelleğe girmiş eski (engelli) DNS cevapları teste karışmasın
+        c.dns_temizle()  # motor otururken önbelleğe girmiş eski (yanlış) DNS cevapları teste karışmasın
         with self.kilit:
             return self.calis.calisiyor()
 

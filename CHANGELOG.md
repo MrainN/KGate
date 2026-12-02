@@ -1,5 +1,9 @@
 # Değişiklik günlüğü
 
+## 1.2.3
+
+- Belge ve yorumlar güncellendi; OpenSSL, libffi ve PyInstaller lisans metinleri eklendi. Programın çalışması değişmedi.
+
 ## 1.2.2
 
 - Arayüz ve belge metinleri güncellendi. Programın çalışması değişmedi.
