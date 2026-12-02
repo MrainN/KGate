@@ -1,8 +1,8 @@
 KGate 1.2.1
 
-KGate, Türkiye'de erişimi engellenen sitelere ve uygulamalara (Discord, Roblox gibi)
-bağlanabilmen için bilgisayarında çalışan küçük bir programdır. İçinde GoodbyeDPI adlı
-açık kaynak bir "engel aşma" motoru vardır; KGate onu senin yerine açıp kapatır.
+KGate, açık kaynak GoodbyeDPI için küçük bir Windows arayüzüdür. GoodbyeDPI, bazı internet
+servis sağlayıcılarının kullandığı Derin Paket İnceleme (DPI) sistemlerini atlatmak için
+tasarlanmış bir araçtır; KGate onu senin yerine açıp kapatır. KGate bir VPN değildir.
 Sıradan bir program gibi kurulum dosyasıyla kurulur.
 
 
@@ -96,8 +96,14 @@ Yalnız 64 bit Windows 10 ve Windows 11.
 
 EMEĞİ GEÇENLER VE LİSANSLAR
 
-Engel aşma motoru KGate'in yazarına ait değildir, değiştirilmeden içine konmuştur.
+DPI atlatma motoru KGate'in yazarına ait değildir, değiştirilmeden içine konmuştur.
 - GoodbyeDPI – ValdikSS – Apache-2.0 (github.com/ValdikSS/GoodbyeDPI)
 - WinDivert – basil00 – LGPLv3 (github.com/basil00/WinDivert)
 Kullanılan diğer açık kaynak parçaların listesi ve bütün lisans metinleri programın içinde:
 Ayarlar > Teknik ayrıntılar > Hakkında ve lisanslar.
+
+YASAL UYARI
+
+KGate eğitim ve araştırma amacıyla yazılmıştır ve olduğu gibi, hiçbir garanti olmadan sunulur.
+Kullanımından doğan her türlü yasal sorumluluk kullanan kişiye aittir. Kullanan herkes,
+bulunduğu yerde geçerli yasalara uymaktan kendisi sorumludur.

@@ -1,6 +1,6 @@
 # KGate
 
-Türkiye'de erişimi engellenen sitelere ve uygulamalara (Discord, Roblox gibi) bağlanabilmek için tek pencerelik bir Windows uygulaması. İçinde açık kaynak [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) motoru vardır; KGate onu senin yerine doğru ayarlarla açıp kapatır. Sıradan bir program gibi kurulum dosyasıyla kurulur.
+Açık kaynak [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) için tek pencerelik bir Windows arayüzü. GoodbyeDPI, bazı internet servis sağlayıcılarının kullandığı Derin Paket İnceleme (DPI) sistemlerini atlatmak için tasarlanmış bir araçtır. KGate, motoru komut satırıyla uğraşmadan doğru ayarlarla açıp kapatmayı sağlar. KGate bir VPN değildir; trafiğin başka bir sunucu üzerinden geçmez. Sıradan bir program gibi kurulum dosyasıyla kurulur.
 
 *English summary below.*
 
@@ -16,10 +16,10 @@ Türkiye'de erişimi engellenen sitelere ve uygulamalara (Discord, Roblox gibi) 
 
 ## Ne yapar
 
-- Büyük yuvarlak düğmeyle engel aşmayı açar ve kapatır. Pencereyi kapatınca saatin yanındaki simgede çalışmaya devam eder.
+- Büyük yuvarlak düğmeyle DPI atlatmayı (GoodbyeDPI motorunu) açar ve kapatır. Pencereyi kapatınca saatin yanındaki simgede çalışmaya devam eder.
 - **Uygulamalar:** "Her yerde" ya da bir tarayıcı açıksa bütün sitelere uygulanır. Yalnız Discord / Roblox gibi uygulamalar açıksa yalnız onların adreslerine uygulanır. Kendi uygulamanı ya da siteni ekleyebilirsin.
 - **DNS:** Site adreslerini kimin bulacağını seçersin (önerilen: Yandex). Windows'un ağ ayarlarına dokunulmaz.
-- **En iyi ayarı bul:** Dört hazır engel aşma ayarını (Ayar 1–4) sırayla dener, işe yarayanı seçip açık bırakır.
+- **En iyi ayarı bul:** Dört hazır motor ayarını (Ayar 1–4) sırayla dener, işe yarayanı seçip açık bırakır.
 - **Bağlantıyı sına:** Motor açıkken sitelerin gerçekten açılıp açılmadığına bakar.
 
 ## İndir
@@ -40,7 +40,7 @@ Kurulum dosyasını bu deponun **Releases** bölümünden indir: `KGate-Kurulum-
 
 ## Sık sorulanlar
 
-**Antivirüs ya da SmartScreen uyarı veriyor.** Exe dijital olarak imzalı değil ve içindeki motor, internet trafiğine müdahale etmek için bir ağ sürücüsü (WinDivert) kullanıyor. Engel aşma böyle çalışır; bu iki şey birlikte antivirüslerin ve SmartScreen'in dikkatini çeker. SmartScreen'de "Ek bilgi" > "Yine de çalıştır" ile açılır. Dosyayı yalnız güvendiğin bir kaynaktan (bu deponun Releases bölümü) indir; istersen kaynaktan kendin derle.
+**Antivirüs ya da SmartScreen uyarı veriyor.** Exe dijital olarak imzalı değil ve içindeki motor, internet trafiğine müdahale etmek için bir ağ sürücüsü (WinDivert) kullanıyor. GoodbyeDPI böyle çalışır; bu iki şey birlikte antivirüslerin ve SmartScreen'in dikkatini çeker. SmartScreen'de "Ek bilgi" > "Yine de çalıştır" ile açılır. Dosyayı yalnız güvendiğin bir kaynaktan (bu deponun Releases bölümü) indir; istersen kaynaktan kendin derle. WinDivert de açık kaynaklıdır ve incelenebilir: [github.com/basil00/WinDivert](https://github.com/basil00/WinDivert). Dosyaların açıklamasında görebileceğin Bitcoin adresi, WinDivert'in geliştiricisinin bağış adresidir.
 
 **Neden yönetici izni istiyor?** Motorun ağ sürücüsünü yükleyebilmesi için yönetici izni şart. KGate ayrıca çalışma dosyalarını yalnız yöneticinin yazabildiği korumalı bir klasörde tutar (aşağıda Güvenlik).
 
@@ -96,21 +96,21 @@ Sürüm tek yerde: `cekirdek.py` içindeki `SURUM`. Değişiklikler: [CHANGELOG.
 ## Emeği geçenler ve lisanslar
 
 - KGate kaynak kodu: MIT ([LICENSE](LICENSE)).
-- Engel aşma motoru KGate'in eseri değildir; değiştirilmeden gömülüdür: **GoodbyeDPI** v0.2.3rc3 (ValdikSS, Apache-2.0) ve **WinDivert** 2.2 (basil00, LGPLv3).
+- DPI atlatma motoru KGate'in eseri değildir; değiştirilmeden gömülüdür: **GoodbyeDPI** v0.2.3rc3 (ValdikSS, Apache-2.0) ve **WinDivert** 2.2 (basil00, LGPLv3).
 - Arayüz kütüphaneleri: pywebview, pystray, Pillow, Python.NET, clr-loader, Bottle, proxy_tools, typing_extensions ve diğerleri; Microsoft Edge WebView2.
 - Türkiye için ayar önerileri `goodbyedpi-0.2.3rc3-turkey` paketindeki betiklerden alınmıştır.
 
 Tam liste, kaynak adresleri ve LGPL bileşenlerinin kaynak kodunun nereden alınacağı: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Lisans metinleri `motor\licenses\` içinde ve uygulamada: Ayarlar > Teknik ayrıntılar > Hakkında ve lisanslar.
 
-## Sorumluluk reddi
+## Yasal uyarı
 
-KGate olduğu gibi, hiçbir garanti olmadan sunulur. Kullanan herkes, bulunduğu yerde geçerli yasalara uymaktan kendisi sorumludur.
+KGate eğitim ve araştırma amacıyla, ağ trafiği ve DPI sistemleri üzerine bilgi paylaşımı için yazılmıştır ve olduğu gibi, hiçbir garanti olmadan sunulur. Kullanıp kullanmamak kullanıcının kendi seçimidir; kullanımından doğan her türlü yasal sorumluluk kullanan kişiye aittir. Kullanan herkes, bulunduğu yerde geçerli yasalara uymaktan kendisi sorumludur.
 
 ---
 
 ## English
 
-KGate is a small Windows app for reaching sites and apps that are blocked in Turkey (for example Discord and Roblox). It bundles the open-source [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) engine unmodified and starts/stops it with the right flags from a single window and a tray icon. Installed with a regular setup program. The interface is in Turkish.
+KGate is a small Windows front end for [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI), a tool designed to circumvent Deep Packet Inspection (DPI) systems used by some internet service providers. It is not a VPN. It bundles the open-source [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) engine unmodified and starts/stops it with the right flags from a single window and a tray icon. Installed with a regular setup program. The interface is in Turkish.
 
 **Download:** get `KGate-Kurulum-<version>.exe` from this repository's **Releases** page, run it (it installs to `C:\Program Files\KGate`), open KGate from the Start menu, answer **Yes** to the administrator prompt and press the big button. Uninstall from Windows Settings > Apps.
 
@@ -126,4 +126,4 @@ KGate is a small Windows app for reaching sites and apps that are blocked in Tur
 
 **Licences:** KGate source code is MIT ([LICENSE](LICENSE)). GoodbyeDPI (Apache-2.0) and WinDivert (LGPLv3) are third-party and bundled unmodified; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-**Disclaimer:** provided as-is, without warranty. You are responsible for complying with the laws that apply to you.
+**Legal notice:** written for educational and research purposes, provided as-is, without warranty. Using it is your own choice; all legal responsibility arising from its use lies with the user. You are responsible for complying with the laws that apply to you.
