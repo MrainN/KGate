@@ -515,6 +515,15 @@ $('#baska-durdur').addEventListener('click', () => cagir('baskasini_durdur'));
 $('#hata-kapat').addEventListener('click', () => cagir('hata_kapat'));
 $('#guncelleme-kur').addEventListener('click', () => cagir('guncelleme_kur'));
 $('#guncelleme-sonra').addEventListener('click', () => cagir('guncelleme_ertele'));
+$('#simdi-denetle').addEventListener('click', async e => {
+  const d = e.currentTarget, sonuc = $('#denetle-sonuc');
+  d.disabled = true;
+  sonuc.textContent = 'Denetleniyor…';
+  const s = await cagir('guncelleme_denetle');
+  const g = s && s.guncelleme;
+  sonuc.textContent = !g ? 'Denetlenemedi.' : g.hata ? '' : g.mevcut_surum ? `KGate ${g.mevcut_surum} var.` : 'KGate güncel.';
+  d.disabled = false;
+});
 
 // ---------- uygulama ekle ----------
 

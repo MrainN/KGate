@@ -1,5 +1,10 @@
 # Değişiklik günlüğü
 
+## 2.0.3
+
+- KGate açık kaldığı sürece saatte bir güncelleme denetler (önceden yalnız açılışta). "Sonra" denen sürüm aynı oturumda yeniden sorulmaz.
+- Ayarlar > Başlangıç: "Şimdi denetle" düğmesi.
+
 ## 2.0.2
 
 - Uygulama içi güncelleme sonunda çıkan "guncelleme silinemedi (os error 32)" uyarısı giderildi. Güncelleme yine de tamamlanıyordu; uyarı, kurulum dosyası çalışırken klasörün silinmeye çalışılmasındandı.

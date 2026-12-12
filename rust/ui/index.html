@@ -147,8 +147,12 @@
           <h2>Başlangıç</h2>
           <label class="anahtar-satir"><span>Windows açılınca başlat<small>Tepside başlar, motoru kendiliğinden açar</small></span>
             <input type="checkbox" role="switch" class="anahtar" id="otomatik"></label>
-          <label class="anahtar-satir guncelleme-ayar"><span>Güncellemeleri denetle<small>Açılışta yeni sürüm varsa sorar</small></span>
+          <label class="anahtar-satir guncelleme-ayar"><span>Güncellemeleri denetle<small>Saatte bir bakar, yeni sürüm varsa sorar</small></span>
             <input type="checkbox" role="switch" class="anahtar" id="guncelleme-denetle"></label>
+          <div class="grup-alt">
+            <span class="soluk" id="denetle-sonuc" aria-live="polite"></span>
+            <button class="dugme ikincil kucuk" id="simdi-denetle">Şimdi denetle</button>
+          </div>
         </section>
         <section class="grup">
           <h2>Görünüm</h2>

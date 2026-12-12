@@ -696,7 +696,8 @@ struct IcDurum {
     test: TestDurum,
     iptal: Arc<IptalOlayi>,
     guncelleme: GuncellemeDurum,
-    guncelleme_denetlendi: bool,
+    /// "Sonra" denen sürüm: otomatik denetim bu oturumda onu yeniden sormaz.
+    ertelenen_surum: Option<String>,
 }
 
 pub struct Uygulama {
@@ -766,7 +767,7 @@ impl Uygulama {
                 test: TestDurum::default(),
                 iptal: IptalOlayi::yeni(),
                 guncelleme: GuncellemeDurum::default(),
-                guncelleme_denetlendi: false,
+                ertelenen_surum: None,
             }),
             bekleyen_guncelleme: Mutex::new(None),
             tepsi: Mutex::new(None),
@@ -886,45 +887,38 @@ impl Uygulama {
         });
     }
 
-    /// Açılıştan birkaç saniye sonra, oturum başına en çok bir kez ve motor testi sürerken
-    /// asla çalışmadan imzalı güncelleme denetimi başlatır.
+    /// Açılıştan birkaç saniye sonra, sonra saatte bir imzalı güncelleme denetimi yapar.
+    /// Ayar kapalıyken ya da motor testi sürerken denetlemez; bekleyen iş parçacığı uyur.
     fn baslangic_guncelleme_planla(self: &Arc<Self>) {
+        const ARALIK: Duration = Duration::from_secs(60 * 60);
         let u = Arc::clone(self);
         thread::spawn(move || {
-            for _ in 0..10 {
-                if u.bitti.load(Ordering::SeqCst) || u.kapandi.load(Ordering::SeqCst) {
-                    return;
-                }
-                thread::sleep(Duration::from_millis(500));
-            }
+            let mut bekle = Duration::from_secs(5);
             loop {
-                if u.bitti.load(Ordering::SeqCst) || u.kapandi.load(Ordering::SeqCst) {
-                    return;
-                }
-                let hazir = {
-                    let mut ic = u.ic_kilitle();
-                    if !ic.ayarlar.guncelleme_denetle || ic.guncelleme_denetlendi {
+                let baslangic = Instant::now();
+                while baslangic.elapsed() < bekle {
+                    if u.bitti.load(Ordering::SeqCst) || u.kapandi.load(Ordering::SeqCst) {
                         return;
                     }
-                    if ic.test.suruyor {
-                        false
-                    } else {
-                        ic.guncelleme_denetlendi = true;
-                        true
-                    }
-                };
-                if hazir {
-                    break;
+                    thread::sleep(Duration::from_millis(500));
                 }
-                thread::sleep(Duration::from_secs(2));
-            }
-
-            let app = u.app_kilitle().clone();
-            if let Some(app) = app {
-                let u_async = Arc::clone(&u);
-                tauri::async_runtime::spawn(async move {
-                    let _ = u_async.guncelleme_denetle_ic(&app, true).await;
-                });
+                let hazir = {
+                    let ic = u.ic_kilitle();
+                    ic.ayarlar.guncelleme_denetle && !ic.test.suruyor
+                };
+                if !hazir {
+                    // Test bitince kısa süre sonra yeniden dene; ayar kapalıysa bir sonraki saate kal.
+                    bekle = Duration::from_secs(30);
+                    continue;
+                }
+                bekle = ARALIK;
+                let app = u.app_kilitle().clone();
+                if let Some(app) = app {
+                    let u_async = Arc::clone(&u);
+                    tauri::async_runtime::block_on(async move {
+                        let _ = u_async.guncelleme_denetle_ic(&app, true).await;
+                    });
+                }
             }
         });
     }
@@ -977,6 +971,11 @@ impl Uygulama {
                     return self.durum();
                 }
                 let surum = upd.version.clone();
+                if sessiz_hata
+                    && self.ic_kilitle().ertelenen_surum.as_deref() == Some(surum.as_str())
+                {
+                    return self.durum();
+                }
                 *self
                     .bekleyen_guncelleme
                     .lock()
@@ -1147,7 +1146,7 @@ impl Uygulama {
             .lock()
             .unwrap_or_else(|e| e.into_inner()) = None;
         let mut ic = self.ic_kilitle();
-        ic.guncelleme.mevcut_surum = None;
+        ic.ertelenen_surum = ic.guncelleme.mevcut_surum.take();
         ic.guncelleme.hata = None;
         self.durum_kilitli(&mut ic)
     }
