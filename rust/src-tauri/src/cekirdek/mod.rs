@@ -50,7 +50,7 @@ include!(concat!(env!("OUT_DIR"), "/lisanslar_gomulu.rs"));
 
 pub const AD: &str = "KGate";
 pub const BASLIK: &str = "KGate";
-pub const SURUM: &str = "2.0.0";
+pub const SURUM: &str = env!("CARGO_PKG_VERSION");
 pub const MOTOR_DOSYALARI: [&str; 3] = ["goodbyedpi.exe", "WinDivert.dll", "WinDivert64.sys"];
 pub const EN_AZ_BIR: &str = "Listeden en az bir uygulama aç.";
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
