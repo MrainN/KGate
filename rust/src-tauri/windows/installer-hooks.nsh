@@ -268,10 +268,14 @@
   Push $R1
   Push $R2
 
+  ; $APPDATA yalnız "all" bağlamında C:\ProgramData olur (CSIDL_COMMON_APPDATA; ortam değişkeni okunmaz).
+  ; NSIS'te $COMMONAPPDATA sabiti yoktur: düz metin kalır ve ayarlar.json hiç taşınmaz.
+  SetShellVarContext all
+
   ; 1) Kök klasörü FILE_SHARE_WRITE ve FILE_SHARE_DELETE olmadan, FILE_FLAG_OPEN_REPARSE_POINT ile sabitle.
   ;    FILE_READ_ATTRIBUTES (0x80), FILE_SHARE_READ (1), OPEN_EXISTING (3),
   ;    FILE_FLAG_BACKUP_SEMANTICS|FILE_FLAG_OPEN_REPARSE_POINT (0x02200000)
-  System::Call 'kernel32::CreateFileW(w "$COMMONAPPDATA\KGate", i 0x80, i 1, p 0, i 3, i 0x02200000, p 0) p .r1'
+  System::Call 'kernel32::CreateFileW(w "$APPDATA\KGate", i 0x80, i 1, p 0, i 3, i 0x02200000, p 0) p .r1'
   ${If} $1 != -1
   ${AndIf} $1 != 0
     System::Alloc 52
@@ -286,11 +290,11 @@
         ${AndIf} $5 != 0
           ; 2) ayarlar.json'ı bağlantıyı izlemeden aç (önce GENERIC_READ|DELETE, olmazsa GENERIC_READ).
           StrCpy $R2 1
-          System::Call 'kernel32::CreateFileW(w "$COMMONAPPDATA\KGate\ayarlar.json", i 0x80010000, i 1, p 0, i 3, i 0x00200000, p 0) p .r2'
+          System::Call 'kernel32::CreateFileW(w "$APPDATA\KGate\ayarlar.json", i 0x80010000, i 1, p 0, i 3, i 0x00200000, p 0) p .r2'
           ${If} $2 == -1
           ${OrIf} $2 == 0
             StrCpy $R2 0
-            System::Call 'kernel32::CreateFileW(w "$COMMONAPPDATA\KGate\ayarlar.json", i 0x80000000, i 1, p 0, i 3, i 0x00200000, p 0) p .r2'
+            System::Call 'kernel32::CreateFileW(w "$APPDATA\KGate\ayarlar.json", i 0x80000000, i 1, p 0, i 3, i 0x00200000, p 0) p .r2'
           ${EndIf}
 
           ${If} $2 != -1

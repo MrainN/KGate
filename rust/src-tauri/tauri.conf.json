@@ -35,7 +35,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "KGATE_UPDATER_PUBKEY_PLACEHOLDER",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM3NTMxQUUyOEVEMzNGRjIKUldUeVA5T080aHBUeDFiRllyRTFDWFBwMFVOQlFVTWUwc0dDUmxkeS9HVHNJNmxFWEJ5bGViT0YK",
       "endpoints": [
         "https://github.com/MrainN/KGate/releases/latest/download/latest.json"
       ],

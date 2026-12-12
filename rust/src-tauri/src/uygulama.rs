@@ -91,12 +91,12 @@ pub fn gezinme_izinli_mi(scheme: &str, host: Option<&str>, port: Option<u16>) ->
     scheme == "http" && host == Some("tauri.localhost") && port.is_none()
 }
 
-/// WebView2 veri klasörü: yükseltilmiş kipte korumalı kökün içinde (`C:\ProgramData\KGate\webview`),
-/// geliştirme / yükseltilmemiş kipte `%LOCALAPPDATA%\KGate-dev\webview` (KnownFolder API ile).
-pub fn webview_veri_klasoru(veri: &std::path::Path, etkin_yonetici: bool) -> std::io::Result<PathBuf> {
-    if etkin_yonetici {
-        return Ok(veri.join(WEBVIEW));
-    }
+/// WebView2 veri klasörü: `%LOCALAPPDATA%\<veri klasörü adı>\webview` (KnownFolder API ile;
+/// kurulu sürümde `KGate`, geliştirmede `KGate-dev`).
+/// shortcut: 2.0.0'da yükseltilmiş WebView2 `C:\ProgramData\KGate\webview` içinde açılamadı
+/// ("Veri dizini oluşturulamadı"); 1.2.3'teki gibi kullanıcı klasörü kullanılır (GUVENLIK.md kalan risk).
+/// Neden açılmadığı bulununca korumalı köke geri taşınacak.
+pub fn webview_veri_klasoru(veri: &std::path::Path, _etkin_yonetici: bool) -> std::io::Result<PathBuf> {
     let local_app = yerel_uygulama_verisi().ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::NotFound,
@@ -2130,8 +2130,6 @@ impl Uygulama {
         let koyu = self.baslangic_koyu();
         let (r, g, b) = if koyu { ZEMIN_KOYU } else { ZEMIN_ACIK };
 
-        // Yükseltilmiş kipte WebView2 verisi korumalı kökün içinde (`C:\ProgramData\KGate\webview`),
-        // geliştirme kipinde `%LOCALAPPDATA%\KGate-dev\webview`.
         let webview_dir = webview_veri_klasoru(&self.veri, self.etkin_yonetici)
             .map_err(tauri::Error::Io)?;
 

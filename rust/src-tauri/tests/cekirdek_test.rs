@@ -1855,9 +1855,11 @@ fn t28_tur3_guncelleyici_ayar_ve_baglanti_reddi() {
 
     // 4) WebView2 veri klasörü: yükseltilmiş kipte korumalı kökün içinde, geliştirme kipinde LocalAppData'da.
     let kok = Path::new(r"C:\ProgramData\KGate");
-    assert_eq!(
-        webview_veri_klasoru(kok, true).unwrap(),
-        kok.join("webview")
+    let wv = webview_veri_klasoru(kok, true).unwrap();
+    assert!(
+        wv.ends_with(Path::new("KGate").join("webview")) && !wv.starts_with(kok),
+        "webview yolu: {}",
+        wv.display()
     );
     let dev_kok = Path::new(r"C:\ProgramData\KGate-dev");
     let dev_wv = webview_veri_klasoru(dev_kok, false).unwrap();
@@ -1936,6 +1938,15 @@ fn t29_tur4_gecis_geri_yukle_ve_reparse_reddi() {
     assert_eq!(aktarilan["guncelleme_denetle"], false);
     assert!(aktarilan.get("profil").is_none());
     assert!(aktarilan["uygulamalar"][0].get("exe").is_none());
+
+    // 2b) Hedefe yazılamazsa (hedef klasör yok) geçiş ayarlar.json'ı silinmez (2.0.0 ayar kaybı).
+    let d1b = GeciciKlasor::yeni("gecis_yazamaz");
+    let gecis1b = d1b.path().join("KGate-Gecis");
+    klasor_olustur_sd(&gecis1b, &test_sddl).unwrap();
+    yaz(&gecis1b.join("ayarlar.json"), br#"{"gorunum":"koyu"}"#);
+    gecis_geri_yukle_ile(&gecis1b, &d1b.path().join("yok"), test_gecis_korumali, false, || Ok(true))
+        .expect("geçiş geri yüklemesi hata döndürmemeli");
+    assert!(gecis1b.join("ayarlar.json").exists(), "yazılamayan ayar silinmemeliydi");
 
     // 3) Reparse point (junction) olan geçiş klasörü kapalı reddedilir.
     let d2 = GeciciKlasor::yeni("gecis_junc");

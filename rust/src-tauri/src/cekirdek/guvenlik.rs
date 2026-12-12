@@ -2103,9 +2103,11 @@ where
         0,
         NT_FILE_SYNCHRONOUS_IO_NONALERT,
     ) {
+        // Yalnız yeni kopya yazıldıysa sil; yazılamazsa geçiş kopyası (ve klasör) kurtarma için kalır.
         if let Some(ham_bayt) = handle_oku_sinirli(ayar_h.0, 1024 * 1024) {
-            let _ = ayar_aktar_ve_yaz(&ham_bayt, hedef_kok);
-            let _ = tutamaci_sil_isaretle(ayar_h.0, true);
+            if ayar_aktar_ve_yaz(&ham_bayt, hedef_kok) {
+                let _ = tutamaci_sil_isaretle(ayar_h.0, true);
+            }
         }
     }
 
