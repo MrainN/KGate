@@ -21,14 +21,15 @@ Açık kaynak [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) için tek pen
 - **DNS:** Site adreslerini kimin bulacağını seçersin (önerilen: Yandex). Windows'un ağ ayarlarına dokunulmaz.
 - **En iyi ayarı bul:** Dört hazır motor ayarını (Ayar 1–4) sırayla dener, işe yarayanı seçip açık bırakır. Seçili DNS hiçbir ayarla çalışmazsa Yandex, Quad9 ve Cloudflare'i de dener. İsteğe bağlı "Hızı da ölç" ile daha hızlı DNS'i de seçebilir.
 - **Bağlantıyı sına:** Motor açıkken sitelerin gerçekten açılıp açılmadığına bakar.
+- **Güncelleme:** Yeni sürüm çıkınca sorar; yalnız "Güncelle" dersen ve dosyanın imzası doğrulanırsa kurar. Ayarlar'dan kapatılabilir.
 
 ## İndir
 
-Kurulum dosyasını bu deponun **Releases** bölümünden indir: `KGate-Kurulum-<sürüm>.exe`.
+Kurulum dosyasını bu deponun **Releases** bölümünden indir: `KGate_<sürüm>_x64-setup.exe`. Yanındaki `.sig` ve `latest.json` uygulama içi güncelleyici içindir, indirmen gerekmez.
 
 ## Kullanım
 
-1. KGate açıksa tepsiden Çıkış de. `KGate-Kurulum-<sürüm>.exe`'ye çift tıkla, Windows izin isterse **Evet**'e bas ve kur (`C:\Program Files\KGate`).
+1. KGate açıksa tepsiden Çıkış de. `KGate_<sürüm>_x64-setup.exe`'ye çift tıkla, Windows izin isterse **Evet**'e bas ve kur (`C:\Program Files\KGate`). 1.2.x kuruluysa üstüne kur; ayarların ve "Windows açılınca başlat" korunur.
 2. Başlat menüsünden **KGate**'i aç. Windows izin isterse **Evet**'e bas.
 3. Soldaki büyük düğmeye bas. Turuncu olup "Açık — motor çalışıyor" yazınca çalışıyor demektir.
 4. Açık olan tarayıcıyı ve uygulamaları kapatıp yeniden aç.
@@ -50,13 +51,14 @@ Kurulum dosyasını bu deponun **Releases** bölümünden indir: `KGate-Kurulum-
 
 **"WebView2 bulunamadı" diyor.** Pencere, Windows'un kendi Microsoft Edge WebView2 bileşeniyle çizilir; Windows 10/11'de genelde hazır gelir. Yoksa Microsoft'un sitesinden "WebView2 Runtime" kurup KGate'i yeniden aç.
 
-**Nasıl kaldırırım?** Windows Ayarlar > Uygulamalar > Yüklü uygulamalar > KGate > Kaldır. Kaldırıcı KGate'i ve motoru kapatır, "Windows açılınca başlat" görevini, `C:\Program Files\KGate` ve `C:\ProgramData\KGate` klasörlerini siler.
+**Nasıl kaldırırım?** Windows Ayarlar > Uygulamalar > Yüklü uygulamalar > KGate > Kaldır. Kaldırıcı KGate'i ve motoru kapatır, "Windows açılınca başlat" görevini ve `C:\Program Files\KGate` klasörünü siler. Ayarların ve motor `C:\ProgramData\KGate` içinde kalır (yeniden kurunca ayarlar geri gelir); hiç iz kalmasın istiyorsan bu klasörü ve `%LOCALAPPDATA%\KGate` klasörünü elle sil.
 
 ## Gizlilik
 
 - KGate'te telemetri yok; hiçbir yere kullanım verisi göndermez, hiçbir şey toplamaz.
 - **Bağlantı testi** ("En iyi ayarı bul" ve "Bağlantıyı sına") yalnız şu adreslere bağlanır: açık olan alan adlı uygulamaların (hazır listeler ve kendi eklediklerin) her birinin listedeki ilk adresi, en çok 3 adres; "Her yerde" ya da bir tarayıcı açıksa veya başka adres yoksa hazır listelerden birer adres (en çok 2). Her adrese sertifikası doğrulanan bir HTTPS bağlantısı üzerinden sıradan bir `GET /` isteği gider (genel bir tarayıcı kimliğiyle; KGate'e özgü bir bilgi yok). Sonuç (açıldı/açılmadı) yalnız bellekte tutulur, diske yazılmaz.
 - Seçtiğin **DNS sağlayıcısı** (ör. Yandex) ziyaret ettiğin sitelerin adlarını görür. İstemiyorsan DNS kutusunda "Yönlendirme yok"u seç.
+- **Güncelleme denetimi:** açılışta en çok bir kez GitHub'dan `latest.json` dosyasını ister (GitHub istek adresini görür). Ayarlar'dan kapatılabilir.
 
 ## Güvenlik
 
@@ -69,35 +71,38 @@ KGate yönetici izniyle çalıştığı için dokunduğu dosyaların başka bir 
 - Pencere exe'nin içindeki sayfayı gösterir, ağdan bir şey yüklemez; geliştirici araçları ve indirme kapalı.
 - "Windows açılınca başlat", kurulu exe'yi (`C:\Program Files\KGate`) doğrudan çalıştırır; exe korumalı bir klasörde değilse bu anahtar açılmaz.
 - Bağlantı testinde sertifika doğrulaması hiçbir zaman kapatılmaz.
+- Güncellemeler imzalıdır: uygulama, exe'ye gömülü açık anahtarla doğrulanmayan hiçbir kurulumu çalıştırmaz.
 
 **Korunmayanlar (dürüst sınırlar):**
 - Bilgisayarda zararlı bir program zaten yönetici haklarıyla çalışıyorsa hiçbir uygulama kendini ona karşı koruyamaz.
+- Pencerenin tarayıcı bileşeni (WebView2) yönetici izni olmadan çalışır ve verisini kullanıcı klasöründe (`%LOCALAPPDATA%\KGate\webview`) tutar; aynı kullanıcı hesabındaki bir program bu veriyi değiştirebilir.
 - `KGate.exe` ve `WinDivert.dll`, `goodbyedpi.exe` imzasızdır; `WinDivert64.sys` sürücüsü imzalıdır. İndirdiğin exe'nin bu depodan derlendiğini imzadan anlayamazsın; emin olmak istiyorsan kaynaktan derle.
 - Seçilen DNS sağlayıcısı ziyaret edilen alan adlarını görür.
 - Motor programa göre süzemez: tarayıcı ya da "Her yerde" açıkken bütün trafiğe uygulanır. Sesli sohbet ve oyun içi trafik (UDP) adres listesine girmez.
 - Bağlantı testi Windows'un sertifika deposuna güvenir. Windows bazı kök sertifikaları ancak gerektiğinde indirir; nadiren, açılan bir site "açılmadı" görünebilir.
 
-Ayrıntılı tasarım: [OKUBENI.md](OKUBENI.md) ("Güvenlik" bölümü).
+Ayrıntılı tasarım ve kalan riskler: [rust/GUVENLIK.md](rust/GUVENLIK.md) (2.0.0), [OKUBENI.md](OKUBENI.md) (1.2.x).
 
 ## Kaynaktan derleme
 
-Gerekenler: 64 bit Windows, Python 3.13 (3.13.16 ile denendi), PowerShell.
+2.0.0'dan beri KGate Rust ve [Tauri 2](https://tauri.app) ile yazılıyor; kaynak `rust/` klasöründe. Kökteki Python dosyaları (`cekirdek.py`, `arayuz.py`, `derle.bat`) 1.2.x sürümüne aittir ve artık derlenmez.
+
+Gerekenler: 64 bit Windows, Rust (stable, MSVC araç zinciri ve Visual Studio C++ derleme araçları), Node.js (`npx` için).
 
 ```bat
-derle.bat
+cd rust
+npx @tauri-apps/cli build --bundles nsis --config "{\"bundle\":{\"createUpdaterArtifacts\":false}}"
 ```
 
-`derle.bat`, kişisel yolların exe'ye girmemesi için her şeyi `C:\gdpi-build` içinde derler (kendi sanal ortamını kurar; pywebview, pystray, Pillow, PyInstaller). Kurulum dosyası için [Inno Setup 6](https://jrsoftware.org/isinfo.php) gerekir (`winget install JRSoftware.InnoSetup`). Çıktı: `dist\KGate-Kurulum-<sürüm>.exe` (PyInstaller onedir + Inno Setup).
+Çıktı: `rust\src-tauri\target\release\bundle\nsis\KGate_<sürüm>_x64-setup.exe`. `createUpdaterArtifacts` kapatılmazsa derleme güncelleme imzası için gizli anahtar ister (yalnız yayın için; `rust/YAYIN.md`).
 
-Testler (`derle.bat` bir kez çalıştıktan sonra): `C:\gdpi-build\venv\Scripts\python test_cekirdek.py` (yönetici izni gerekmez; bir test internet varsa gerçek bir HTTPS bağlantısı dener, yoksa atlar). Geliştirme kipi: `C:\gdpi-build\venv\Scripts\python arayuz.py --yonetici-yok` (yönetici izni istemez, ayrı veri klasörü kullanır; motor bu kipte başlayamaz).
-
-Sürüm tek yerde: `cekirdek.py` içindeki `SURUM`. Değişiklikler: [CHANGELOG.md](CHANGELOG.md).
+Testler: `cd rust\src-tauri` ve `cargo test` (yönetici izni gerekmez). Sürüm üç yerde: `rust/src-tauri/Cargo.toml`, `rust/src-tauri/tauri.conf.json`, `rust/src-tauri/src/cekirdek/mod.rs` (`SURUM`). Değişiklikler: [CHANGELOG.md](CHANGELOG.md).
 
 ## Emeği geçenler ve lisanslar
 
 - KGate kaynak kodu: MIT ([LICENSE](LICENSE)).
 - DPI atlatma motoru KGate'in eseri değildir; değiştirilmeden gömülüdür: **GoodbyeDPI** v0.2.3rc3 (ValdikSS, Apache-2.0) ve **WinDivert** 2.2 (basil00, LGPLv3).
-- Arayüz kütüphaneleri: pywebview, pystray, Pillow, Python.NET, clr-loader, Bottle, proxy_tools, typing_extensions ve diğerleri; Microsoft Edge WebView2.
+- Arayüz (2.0.0): Tauri 2 ve Rust kütüphaneleri (`rust/src-tauri/Cargo.lock`); Microsoft Edge WebView2. 1.2.x: pywebview, pystray, Pillow, Python.NET ve diğerleri.
 - Hazır parametre profilleri topluluk tarafından paylaşılan açık kaynak GoodbyeDPI yapılandırmalarından uyarlanmıştır.
 
 Tam liste, kaynak adresleri ve LGPL bileşenlerinin kaynak kodunun nereden alınacağı: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Lisans metinleri `motor\licenses\` içinde ve uygulamada: Ayarlar > Teknik ayrıntılar > Hakkında ve lisanslar.
@@ -112,17 +117,17 @@ KGate olduğu gibi, hiçbir garanti olmadan sunulur. Yazılımı kullanma karar�
 
 KGate is a small Windows front end for [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI), a tool designed to circumvent Deep Packet Inspection (DPI) systems used by some internet service providers. It is not a VPN: it does not tunnel your traffic through a remote server (if DNS redirection is selected, domain name lookups go to the chosen DNS provider). It bundles the open-source [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) engine unmodified and starts/stops it with the right flags from a single window and a tray icon. Installed with a regular setup program. The interface is in Turkish.
 
-**Download:** get `KGate-Kurulum-<version>.exe` from this repository's **Releases** page, run it (it installs to `C:\Program Files\KGate`), open KGate from the Start menu, answer **Yes** to the administrator prompt and press the big button. Uninstall from Windows Settings > Apps.
+**Download:** get `KGate_<version>_x64-setup.exe` from this repository's **Releases** page, run it (it installs to `C:\Program Files\KGate`; installing over 1.2.x keeps your settings), open KGate from the Start menu, answer **Yes** to the administrator prompt and press the big button. Uninstall from Windows Settings > Apps (settings stay in `C:\ProgramData\KGate`; delete it by hand for a clean removal). KGate asks before installing a new version and only installs signed updates.
 
 **Features:** app list ("Her yerde" = everywhere, browsers, or only the domains of selected apps), DNS provider choice, four engine presets (Ayar 1–4), **"En iyi ayarı bul"** (tries the presets one by one and keeps the first that works) and **"Bağlantıyı sına"** (checks whether sites open with the current settings).
 
 **FAQ:** Antivirus/SmartScreen may warn because the exe is unsigned and the engine uses a network driver (WinDivert). Administrator rights are required to load that driver. Reopen your browser after changing settings. 64-bit Windows 10/11 only; needs Microsoft Edge WebView2 (normally preinstalled).
 
-**Privacy:** no telemetry. The connection test contacts only the hosts it tests (the first domain of each enabled domain-list app, at most 3; otherwise one domain from each built-in list, 2 in total), sending a plain `GET /` with a generic User-Agent over a certificate-verified HTTPS connection; results are kept in memory only. The DNS provider you choose sees the domain names you visit.
+**Privacy:** no telemetry. The connection test contacts only the hosts it tests (the first domain of each enabled domain-list app, at most 3; otherwise one domain from each built-in list, 2 in total), sending a plain `GET /` with a generic User-Agent over a certificate-verified HTTPS connection; results are kept in memory only. At most once per start KGate fetches `latest.json` from GitHub to check for updates (can be turned off in Settings). The DNS provider you choose sees the domain names you visit.
 
-**Security:** working files live in `C:\ProgramData\KGate`, re-locked on every start (Administrators/SYSTEM full, Users read-only); junctions/symlinks are refused; engine files are hash-checked before each start; the engine command line is built only from a fixed flag list and validated values; no shell is used. Not protected against malware that already has administrator rights. The exe, `goodbyedpi.exe` and `WinDivert.dll` are unsigned (the WinDivert driver is signed). Details: [OKUBENI.md](OKUBENI.md) (Turkish).
+**Security:** working files live in `C:\ProgramData\KGate`, re-locked on every start (Administrators/SYSTEM full, Users read-only); junctions/symlinks are refused; engine files are hash-checked before each start; the engine command line is built only from a fixed flag list and validated values; no shell is used. Not protected against malware that already has administrator rights. The exe, `goodbyedpi.exe` and `WinDivert.dll` are unsigned (the WinDivert driver is signed). Details: [rust/GUVENLIK.md](rust/GUVENLIK.md) (Turkish).
 
-**Build from source:** Python 3.13 on 64-bit Windows, plus Inno Setup 6, run `derle.bat`; it builds in `C:\gdpi-build` so no personal paths end up in the exe. Tests (after one `derle.bat` run): `C:\gdpi-build\venv\Scripts\python test_cekirdek.py`.
+**Build from source:** since 2.0.0 KGate is Rust + Tauri 2 (`rust/`); the Python files in the root belong to 1.2.x. Needs Rust (stable, MSVC) and Node.js: `cd rust` then `npx @tauri-apps/cli build --bundles nsis` with `createUpdaterArtifacts` set to false (see above). Tests: `cargo test` in `rust/src-tauri`.
 
 **Licences:** KGate source code is MIT ([LICENSE](LICENSE)). GoodbyeDPI (Apache-2.0) and WinDivert (LGPLv3) are third-party and bundled unmodified; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
