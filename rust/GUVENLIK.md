@@ -23,3 +23,5 @@ Kalan risk: tablo tüm açıkları kapsamaz. Bilinen ve bilinçli olarak bırak�
 - **Yükseltilmiş süreçte dosya diyaloğu ve simge çıkarımı**: `GetOpenFileNameW` ve `PrivateExtractIconsW` yükseltilmiş süreçte çalışır (ayrı yetkisiz UI süreci mimarisi kapsam dışı bırakıldı).
 - **Depo geçmişi**: `rust/` ve `Cargo.lock` görev kısıtı gereği henüz commit edilmedi; sürüm öncesi `Cargo.lock` git geçmişine işlenmelidir.
 - **Canlı yükseltilmiş doğrulama**: etkileşimli GUI, `SetDefaultDllDirectories` + WebView2 başlangıcı, `FILE_SHARE_READ` tutamaçlarıyla WinDivert64.sys sürücü yüklemesi, yükseltilmiş COM `RegisterTask` kaydı ve gerçek NSIS kurulum/1.2.x yükseltme akışı yayın öncesi bir test makinesinde elle doğrulanmalıdır.
+
+Kalan risk (kurulum): NSIS eklenti DLL'leri (nsExec, System) kurulum sırasında kullanıcının %TEMP% klasöründeki $PLUGINSDIR'e çıkarılıp yönetici kurulumunda yüklenir. Bu NSIS/Tauri kurulumlarının genel durumudur, uygulama koduyla kapatılamaz (Carbon tur 3, prob 2).
