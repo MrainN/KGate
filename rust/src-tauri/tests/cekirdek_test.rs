@@ -119,6 +119,12 @@ fn junction_olustur(bag: &Path, hedef: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// SDDL yerleşik Administrator hesabını (RID 500, ör. GitHub Actions) `LA` diye yazar.
+fn kullanici_ace_var(sddl: &str, sid: &str) -> bool {
+    sddl.contains(&format!("(A;OICI;FA;;;{sid})"))
+        || (sid.ends_with("-500") && sddl.contains("(A;OICI;FA;;;LA)"))
+}
+
 fn str_vec(s: &[&str]) -> Vec<String> {
     s.iter().map(|x| (*x).to_string()).collect()
 }
@@ -1640,7 +1646,7 @@ fn t27_tur3_kok_sd_ve_yeniden_olusturma() {
         s.contains("D:P")
             && s.contains("(A;OICI;FA;;;SY)")
             && s.contains("(A;OICI;FA;;;BA)")
-            && s.contains(&format!("(A;OICI;FA;;;{sid})"))
+            && kullanici_ace_var(&s, &sid)
             && !s.contains(";;;BU)")
     };
 
@@ -1901,7 +1907,7 @@ fn t29_tur4_gecis_geri_yukle_ve_reparse_reddi() {
         s.contains("D:P")
             && s.contains("(A;OICI;FA;;;SY)")
             && s.contains("(A;OICI;FA;;;BA)")
-            && s.contains(&format!("(A;OICI;FA;;;{sid})"))
+            && kullanici_ace_var(s, &sid)
             && !s.contains(";;;BU)")
     };
 
