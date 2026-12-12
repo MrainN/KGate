@@ -1,4 +1,4 @@
-KGate 1.2.3
+KGate 2.0.0
 
 KGate, açık kaynak GoodbyeDPI için küçük bir Windows arayüzüdür. GoodbyeDPI, bazı internet
 servis sağlayıcılarının kullandığı Derin Paket İnceleme (DPI) sistemlerini atlatmak için
@@ -9,7 +9,7 @@ Sıradan bir program gibi kurulum dosyasıyla kurulur.
 NASIL KURULUR
 
 1. KGate açıksa önce kapat: saatin yanındaki KGate simgesine sağ tıkla, "Çıkış" de.
-2. KGate-Kurulum-1.2.3.exe dosyasına çift tıkla.
+2. KGate_2.0.0_x64-setup.exe dosyasına çift tıkla.
 3. Windows "Bu uygulamanın cihazınızda değişiklik yapmasına izin vermek istiyor musunuz?"
    diye sorar. "Evet"e bas. KGate, C:\Program Files\KGate klasörüne kurulur.
 4. İstersen masaüstüne kısayol seçeneğini işaretle, "Kur"a bas. Sonunda "KGate'i başlat"

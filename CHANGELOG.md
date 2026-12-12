@@ -1,5 +1,12 @@
 # Değişiklik günlüğü
 
+## 2.0.0
+
+- Program Rust ve Tauri 2 ile yeniden yazıldı. Arayüz, özellikler, ayar dosyası ve veri klasörü (`C:\ProgramData\KGate`) aynı; 1.2.x kurulumunun üstüne kurulunca ayarlar ve "Windows açılınca başlat" korunur.
+- Kurulum artık NSIS ile: her zaman `C:\Program Files\KGate`, eski sürüme düşürme kapalı.
+- Uygulama içi güncelleme: yeni sürüm çıkınca KGate sorar; yalnız "Güncelle" denirse ve imza doğrulanırsa kurar.
+- Güvenlik sertleştirmeleri: veri klasörü korumalı izinlerle kurulur, otomatik başlatma görevi diske dosya yazmadan kaydedilir, WebView2 verisi korumalı klasöre taşındı. Ayrıntı: `rust/GUVENLIK.md`.
+
 ## 1.2.3
 
 - Belge ve yorumlar güncellendi; OpenSSL, libffi ve PyInstaller lisans metinleri eklendi. Programın çalışması değişmedi.
