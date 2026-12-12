@@ -39,8 +39,8 @@ use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetSystemDirec
 use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows_sys::Win32::UI::Shell::{
     CommandLineToArgvW, FOLDERID_LocalAppData, FOLDERID_Profile, FOLDERID_ProgramData,
-    FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86, FOLDERID_RoamingAppData, IsUserAnAdmin,
-    SHGetKnownFolderPath, KF_FLAG_DEFAULT_PATH,
+    FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86, FOLDERID_RoamingAppData, FOLDERID_Windows,
+    IsUserAnAdmin, SHGetKnownFolderPath, KF_FLAG_DEFAULT_PATH,
 };
 
 use guvenlik::wide_null;
@@ -190,6 +190,12 @@ pub fn veri_klasoru(gelistirme: bool) -> PathBuf {
 
 pub fn yerel_uygulama_verisi() -> Option<PathBuf> {
     bilinen_klasor(&FOLDERID_LocalAppData)
+}
+
+/// 1.2.x Inno yükseltmesi sırasında NSIS kurulum kancasının yalnızca yöneticilere açık olarak
+/// oluşturduğu geçiş klasörü (`C:\Windows\KGate-Gecis`). Ortam değişkenlerine güvenmez.
+pub fn gecis_klasoru() -> Option<PathBuf> {
+    bilinen_klasor(&FOLDERID_Windows).map(|w| w.join(format!("{AD}-Gecis")))
 }
 
 /// Bilinen Windows klasör değişkenlerini (`LOCALAPPDATA`, `ProgramFiles`, `ProgramFiles(x86)`,

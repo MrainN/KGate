@@ -164,3 +164,47 @@ Implemented all Round-3 security fixes (`INCELEME2-opus.md` / `AG_FIX2.md`), sig
 - `cargo audit --file rust/src-tauri/Cargo.lock`: **0 vulnerabilities, 0 yanked** across 479 dependencies (1641 advisories loaded; updated `serde` 1.0.229 → 1.0.230; 1 unreachable optional-dep warning `RUSTSEC-2026-0543` `chrono`, `cargo tree -i chrono` empty).
 - `npx @tauri-apps/cli@2 build --bundles nsis`: produced unsigned NSIS installer `rust/src-tauri/target/release/bundle/nsis/KGate_1.2.3_x64-setup.exe` (2.79 MiB). Updater `.sig` signing was skipped by Tauri CLI because `TAURI_SIGNING_PRIVATE_KEY` / owner key pair does not exist yet (expected; placeholder `KGATE_UPDATER_PUBKEY_PLACEHOLDER` is in place).
 
+## Round 4
+
+Fixed all HIGH, MEDIUM, and LOW findings from `INCELEME3-carbon.md` (`AG_FIX3.md`):
+
+1. **HIGH — Removed `$PLUGINSDIR\kgate_gorev.xml` + `schtasks /Create /XML` and pinned updater `TEMP`/`TMP` (`installer-hooks.nsh:119`)**:
+   - Removed the `$PLUGINSDIR\kgate_gorev.xml` export and `schtasks /Create /XML` path entirely from `rust/src-tauri/windows/installer-hooks.nsh:363-466`.
+   - During a 1.2.x Inno upgrade, `NSIS_HOOK_PREINSTALL` queries `"$SYSDIR\schtasks.exe" /Query /TN KGate` solely for its exit code and writes an empty marker file `$WINDIR\KGate-Gecis\gorev.var` inside the admin-only staging folder (`rust/src-tauri/windows/installer-hooks.nsh:403-412`).
+   - `NSIS_HOOK_POSTINSTALL` runs `"$INSTDIR\KGate.exe" --gorev-tasi` (`rust/src-tauri/windows/installer-hooks.nsh:457-466`), which calls `gecis_geri_yukle` (`rust/src-tauri/src/cekirdek/guvenlik.rs:1995-2002, 2017-2142`) to recreate the scheduled task via the existing Task Scheduler 2.0 COM API (`otomatik_ayarla(true)`) and deletes `gorev.var` by handle.
+   - Pinned `TEMP` and `TMP` to the admin-only `C:\ProgramData\KGate\guncelleme` folder when spawning the verified updater installer in `rust/src-tauri/src/uygulama.rs:1122-1129`.
+
+2. **HIGH — Removed `$PLUGINSDIR\kgate_ayarlar.json` / `CopyFiles` and added real Inno uninstall polling (`installer-hooks.nsh:95`)**:
+   - Removed `$PLUGINSDIR\kgate_ayarlar.json` backup/restore and `CreateDirectory` / `CopyFiles` on `$COMMONAPPDATA\KGate` completely (`rust/src-tauri/windows/installer-hooks.nsh:167-455`).
+   - Added `_KGATE_GECIS_KLASORU_HAZIRLA` (`rust/src-tauri/windows/installer-hooks.nsh:167-252`) creating `$WINDIR\KGate-Gecis` in a single `CreateDirectoryW` call with protected admin-only SDDL `O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)`, failing closed with a Turkish message and `Abort` if it already exists as a reparse point or cannot be cleanly created.
+   - Added `_KGATE_AYAR_TASI` (`rust/src-tauri/windows/installer-hooks.nsh:254-361`) pinning `$COMMONAPPDATA\KGate` with `FILE_SHARE_READ` + `FILE_FLAG_OPEN_REPARSE_POINT`, verifying both root and `ayarlar.json` are non-reparse (`nNumberOfLinks <= 1`, `<= 1 MiB`), writing a fresh admin-only file into `$WINDIR\KGate-Gecis\ayarlar.json`, and marking the source for deletion by handle.
+   - Added `_KGATE_INNO_SUREC_VAR` (`rust/src-tauri/windows/installer-hooks.nsh:81-143`, `CreateToolhelp32Snapshot` + `Process32FirstW`/`Process32NextW`) and a 60-second polling loop (`rust/src-tauri/windows/installer-hooks.nsh:414-447`) waiting until the Inno Uninstall registry key is gone and no `unins*.exe` or `_iu*.tmp` process remains; on timeout, aborts installation with a Turkish error message.
+   - Added `gecis_klasoru()` (`rust/src-tauri/src/cekirdek/mod.rs:195-199`, `SHGetKnownFolderPath(FOLDERID_Windows)`) and `gecis_geri_yukle_ile` / `gecis_geri_yukle` (`rust/src-tauri/src/cekirdek/guvenlik.rs:75, 816-843, 2017-2142`) verifying non-reparse path, parent ACLs, and admin-only protected DACL on-handle, migrating `ayarlar.json` through `ayar_dogrula`, recreating the task via COM if `gorev.var` exists, and deleting all staging files and the staging directory by handle.
+
+3. **MEDIUM — Held `DELETE` handle across untrusted-root rename-aside, relative `ayarlar.json`-only migration, handle-based tree deletion (`guvenlik.rs:900`)**:
+   - Updated `tutamacla_yeniden_adlandir` (`rust/src-tauri/src/cekirdek/guvenlik.rs:1122-1202`) to open the untrusted root with `FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | DELETE`, `dwShareMode = 0`, `FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT`, and return the open `Tutamac` kept held throughout migration and deletion (`rust/src-tauri/src/cekirdek/guvenlik.rs:1947-1993`).
+   - Added relative `NtCreateFile` opener `nt_ac_goreli` (`rust/src-tauri/src/cekirdek/guvenlik.rs:980-1074`) and `handle_oku_sinirli` (`rust/src-tauri/src/cekirdek/guvenlik.rs:1076-1120`) and replaced `eski_kok_icerigini_tasi` with `eski_kok_ayar_tasi_tutamac` (`rust/src-tauri/src/cekirdek/guvenlik.rs:1221-1234`), reading ONLY `ayarlar.json` relative to the held `KGate.eski-*` handle (no reparse points, no hardlinks, sanitized via `ayar_dogrula`) and never copying any other files or icons.
+   - Replaced path-based cleanup of `KGate.eski-*` with `sil_tutamac_agaci` / `goreli_silme_tutamaci_ac` (`rust/src-tauri/src/cekirdek/guvenlik.rs:1240-1340`), deleting the entire old tree via relative `dwShareMode = 0` + `FILE_OPEN_REPARSE_POINT` handles and applying protected DACL directly on-handle (`SetSecurityInfo`, zero `icacls /reset`), leaving and continuing with defaults if cleanup fails.
+   - Removed `FILE_SHARE_WRITE` from directory opens in `sil_klasor_guvenli_ile` (`dwShareMode = 0`, `rust/src-tauri/src/cekirdek/guvenlik.rs:475-486`) and `agac_temizle` (`FILE_SHARE_READ`, `rust/src-tauri/src/cekirdek/guvenlik.rs:574-583, 626-635`), and switched elevated folder locking in `veri_hazirla` and `guncelleme_klasoru_hazirla` from `kilitle` (`icacls`) to handle-based `dacl_sddl_uygula_tutamac` (`rust/src-tauri/src/cekirdek/guvenlik.rs:2161, 2205`).
+
+4. **LOW — Self-deadlock in `guncelleme_denetle_ic` (`uygulama.rs:940`)**:
+   - Extracted `guncelleme_denetle_mesgul_durum` (`rust/src-tauri/src/uygulama.rs:934-941`) taking `let mut ic = self.ic_kilitle()` and returning `self.durum_kilitli(&mut ic)` instead of calling `self.durum()` while holding the mutex, called at the top of `guncelleme_denetle_ic` (`rust/src-tauri/src/uygulama.rs:943-950`).
+   - Added deadlock regression unit test `guncelleme_denetle_test_suruyorken_kilitlenmez` (`rust/src-tauri/src/uygulama.rs:2350-2398`) verifying non-blocking completion under a 2-second timeout while `test.suruyor` or `guncelleme.indiriliyor` is true.
+
+5. **LOW — Explicit-ACE check on `webview` (`guvenlik.rs:1416`)**:
+   - Included `WEBVIEW` (`"webview"`) in `alt_klasorleri_dogrula_ve_kur` (`rust/src-tauri/src/cekirdek/guvenlik.rs:1837-1891`), verifying `yalniz_devralinan_ace_mi` on every startup and deleting/recreating `webview` if it carries explicit ACEs, a protected DACL, an untrusted owner, or is a link/file.
+   - Added explicit-ACE regression coverage for `webview` in `t27_tur3_kok_sd_ve_yeniden_olusturma` (`rust/src-tauri/tests/cekirdek_test.rs:1750-1790`).
+
+6. **LOW — Force `$INSTDIR` to `$PROGRAMFILES64\KGate` and disable downgrades (`tauri.conf.json:26`)**:
+   - Added `"allowDowngrades": false` and `"template": "./windows/installer.nsi"` in `rust/src-tauri/tauri.conf.json:26-34`.
+   - Created custom NSIS template `rust/src-tauri/windows/installer.nsi` removing `MUI_PAGE_DIRECTORY` (`:244`), forcing `$INSTDIR` to `"$PROGRAMFILES64\${PRODUCTNAME}"` while clearing `/D=` in `.onInit` (`:330-333`) and `RestorePreviousInstallLocation` (`:665-669`), and aborting downgrades in all modes when `ALLOWDOWNGRADES == "false"` (`:341-359`), with defense-in-depth `$INSTDIR` verification in `NSIS_HOOK_PREINSTALL` (`rust/src-tauri/windows/installer-hooks.nsh:372-380`).
+
+### Round 4 Build & Verification Status
+
+- `cargo build --release --offline`: **clean** (`rust/src-tauri/target/release/KGate.exe`).
+- `cargo clippy --all-targets --offline -- -D warnings`: **clean (0 warnings)**.
+- `cargo test --offline`: **26 passed, 0 failed, 2 ignored** (1 unit test in `kgate_lib`: `uygulama::tests::guncelleme_denetle_test_suruyorken_kilitlenmez`; 25 integration tests in `tests/cekirdek_test.rs`, including updated `t27` and new `t29_tur4_gecis_geri_yukle_ve_reparse_reddi`).
+- `cargo test --offline -- --ignored` (live network): **2 passed, 0 failed** (`t22_gercek_ag_tls_pozitif`, `t22_gercek_ag_tls_negatif`).
+- `cargo audit --file rust/src-tauri/Cargo.lock`: **0 vulnerabilities, 0 yanked** across 479 dependencies (1641 advisories loaded; same 1 unreachable optional-dep warning `RUSTSEC-2026-0543` `chrono`).
+- `npx.cmd @tauri-apps/cli@2 build --bundles nsis`: produced unsigned NSIS installer `rust/src-tauri/target/release/bundle/nsis/KGate_1.2.3_x64-setup.exe` (2.80 MiB); verified generated `target/release/nsis/x64/installer.nsi` contains `!define ALLOWDOWNGRADES "false"`, no `MUI_PAGE_DIRECTORY`, forced `$PROGRAMFILES64\${PRODUCTNAME}`, and zero `$PLUGINSDIR` / `schtasks /Create` / `CopyFiles` hooks. (Updater `.sig` signing skipped without `TAURI_SIGNING_PRIVATE_KEY`, as expected with placeholder pubkey.)
+

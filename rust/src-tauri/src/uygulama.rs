@@ -929,16 +929,24 @@ impl Uygulama {
         });
     }
 
+    /// Test veya güncelleme indirmesi sürerken denetimi atlayıp tutulan kilit üzerinden
+    /// (`durum_kilitli`) anında durum döner; kilit eldeyken `self.durum()` çağrılmaz.
+    pub fn guncelleme_denetle_mesgul_durum(&self) -> Option<Durum> {
+        let mut ic = self.ic_kilitle();
+        if ic.test.suruyor || ic.guncelleme.indiriliyor {
+            Some(self.durum_kilitli(&mut ic))
+        } else {
+            None
+        }
+    }
+
     pub async fn guncelleme_denetle_ic(
         self: &Arc<Self>,
         app: &AppHandle<Wry>,
         sessiz_hata: bool,
     ) -> Durum {
-        {
-            let ic = self.ic_kilitle();
-            if ic.test.suruyor || ic.guncelleme.indiriliyor {
-                return self.durum();
-            }
+        if let Some(d) = self.guncelleme_denetle_mesgul_durum() {
+            return d;
         }
 
         let updater = match app
@@ -1067,37 +1075,38 @@ impl Uygulama {
         }
 
         // 3) Korumalı kök içindeki yalnız yöneticilerin yazabildiği `guncelleme\` klasörüne yaz.
-        let kurulum_yolu = match guncelleme_klasoru_hazirla(&self.veri, self.etkin_yonetici) {
-            Ok(klasor) => {
-                let yol = klasor.join("KGate-Guncelleme.exe");
-                let yaz = OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-                    .open(&yol)
-                    .and_then(|mut f| f.write_all(&bytes));
-                match yaz {
-                    Ok(()) => yol,
-                    Err(e) => {
-                        let mut ic = self.ic_kilitle();
-                        ic.guncelleme.indiriliyor = false;
-                        ic.guncelleme.hata =
-                            Some(format!("Güncelleme dosyası yazılamadı: {e}"));
-                        drop(ic);
-                        self.it();
-                        return self.durum();
+        let (guncelleme_klasor, kurulum_yolu) =
+            match guncelleme_klasoru_hazirla(&self.veri, self.etkin_yonetici) {
+                Ok(klasor) => {
+                    let yol = klasor.join("KGate-Guncelleme.exe");
+                    let yaz = OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+                        .open(&yol)
+                        .and_then(|mut f| f.write_all(&bytes));
+                    match yaz {
+                        Ok(()) => (klasor, yol),
+                        Err(e) => {
+                            let mut ic = self.ic_kilitle();
+                            ic.guncelleme.indiriliyor = false;
+                            ic.guncelleme.hata =
+                                Some(format!("Güncelleme dosyası yazılamadı: {e}"));
+                            drop(ic);
+                            self.it();
+                            return self.durum();
+                        }
                     }
                 }
-            }
-            Err(e) => {
-                let mut ic = self.ic_kilitle();
-                ic.guncelleme.indiriliyor = false;
-                ic.guncelleme.hata = Some(e.to_string());
-                drop(ic);
-                self.it();
-                return self.durum();
-            }
-        };
+                Err(e) => {
+                    let mut ic = self.ic_kilitle();
+                    ic.guncelleme.indiriliyor = false;
+                    ic.guncelleme.hata = Some(e.to_string());
+                    drop(ic);
+                    self.it();
+                    return self.durum();
+                }
+            };
 
         // 4) Çalışan motoru temizce durdur ve doğrulanmış NSIS kurulumunu pasif güncelleme kipinde başlat.
         {
@@ -1109,9 +1118,13 @@ impl Uygulama {
             }
         }
 
+        // NSIS `$PLUGINSDIR` kullanıcı `%TMP%` altında açılmasın diye geçici dizini yalnız
+        // yöneticilerin yazabildiği `guncelleme\` klasörüne sabitle.
         let baslat = Command::new(&kurulum_yolu)
             .args(["/P", "/UPDATE", "/R"])
             .current_dir(sistem32())
+            .env("TEMP", &guncelleme_klasor)
+            .env("TMP", &guncelleme_klasor)
             .spawn();
         if let Err(e) = baslat {
             let mut ic = self.ic_kilitle();
@@ -2325,4 +2338,62 @@ pub async fn guncelleme_kur(app: AppHandle<Wry>, state: State<'_, AppState>) -> 
 #[tauri::command]
 pub fn guncelleme_ertele(state: State<'_, AppState>) -> Durum {
     state.guncelleme_ertele()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::sync::mpsc;
+
+    #[test]
+    fn guncelleme_denetle_test_suruyorken_kilitlenmez() {
+        let gecici = std::env::temp_dir().join(format!(
+            "kgate_deadlock_reg_{}_{}",
+            std::process::id(),
+            simdi_sn()
+        ));
+        let _ = fs::create_dir_all(&gecici);
+        let u = Uygulama::yeni(gecici.clone(), true, false).expect("Uygulama::yeni");
+
+        // Başlangıçta test de indirme de sürmüyor: meşgul erken dönüşü None olmalı.
+        assert!(u.guncelleme_denetle_mesgul_durum().is_none());
+
+        // Bağlantı testi sürerken çağrıldığında kendini kilitlemeden (deadlock olmadan) Durum dönmeli.
+        {
+            let mut ic = u.ic_kilitle();
+            ic.test.suruyor = true;
+        }
+        let u_cl = Arc::clone(&u);
+        let (tx, rx) = mpsc::channel();
+        thread::spawn(move || {
+            let sonuc = u_cl.guncelleme_denetle_mesgul_durum();
+            let _ = tx.send(sonuc);
+        });
+        let durum = rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("guncelleme_denetle test sürerken kilitlendi (deadlock)!")
+            .expect("test sürerken erken Durum dönmeliydi");
+        assert!(durum.test.suruyor);
+
+        // Güncelleme indiriliyorken de kilitlenmeden erken Durum dönmeli.
+        {
+            let mut ic = u.ic_kilitle();
+            ic.test.suruyor = false;
+            ic.guncelleme.indiriliyor = true;
+        }
+        let u_cl2 = Arc::clone(&u);
+        let (tx2, rx2) = mpsc::channel();
+        thread::spawn(move || {
+            let sonuc = u_cl2.guncelleme_denetle_mesgul_durum();
+            let _ = tx2.send(sonuc);
+        });
+        let durum2 = rx2
+            .recv_timeout(Duration::from_secs(2))
+            .expect("guncelleme_denetle indirme sürerken kilitlendi (deadlock)!")
+            .expect("indirme sürerken erken Durum dönmeliydi");
+        assert!(durum2.guncelleme.indiriliyor);
+
+        let _ = fs::remove_dir_all(&gecici);
+    }
 }

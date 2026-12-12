@@ -18,10 +18,10 @@ use kgate_lib::cekirdek::gorev::{
 };
 use kgate_lib::cekirdek::guvenlik::{
     agac_baglanti_denetle, agac_temizle, baglanti_denetle, baglanti_mi, dacl_sddl_uygula_tutamac,
-    klasor_olustur_sd, korumali_konum_mu, korumali_konum_mu_sddl, korumali_mi, korumali_mi_sddl,
-    n_links, sddl_oku, sil_guvenli, ust_klasorler_guvenli_mi_sddl, veri_hazirla, veri_hazirla_sd,
-    yalniz_devralinan_ace_mi, yalniz_devralinan_ace_mi_sddl, yerel_sabit_exe, yerel_sabit_yol,
-    OgeTuru, KURULU_DEGIL,
+    gecis_geri_yukle_ile, gecis_korumali_mi_sddl, klasor_olustur_sd, korumali_konum_mu,
+    korumali_konum_mu_sddl, korumali_mi, korumali_mi_sddl, n_links, sddl_oku, sil_guvenli,
+    ust_klasorler_guvenli_mi_sddl, veri_hazirla, veri_hazirla_sd, yalniz_devralinan_ace_mi,
+    yalniz_devralinan_ace_mi_sddl, yerel_sabit_exe, yerel_sabit_yol, OgeTuru, KURULU_DEGIL,
 };
 use kgate_lib::cekirdek::katalog::{
     alan_temizle, ayar_dogrula, ayar_kaydet, ayar_mapten_birlestir, ayar_yukle, blacklist_yaz,
@@ -1690,6 +1690,7 @@ fn t27_tur3_kok_sd_ve_yeniden_olusturma() {
     assert!(test_korumali(&kok2), "yeni kök korumalı SD taşımalı: {}", sddl_oku(&kok2));
     assert!(yalniz_devralinan_ace_mi(&kok2.join("motor"), false));
     assert!(yalniz_devralinan_ace_mi(&kok2.join("simgeler"), false));
+    assert!(yalniz_devralinan_ace_mi(&kok2.join("webview"), false));
     // Eski kenara taşınan klasör silinmiş olmalı.
     let kalan_eski: Vec<_> = fs::read_dir(d2.path())
         .unwrap()
@@ -1698,12 +1699,12 @@ fn t27_tur3_kok_sd_ve_yeniden_olusturma() {
         .collect();
     assert!(kalan_eski.is_empty(), "eski klasör temizlenmeliydi: {kalan_eski:?}");
 
-    // Sahte motor, yabancı dosya ve geçersiz simgeler aktarılmamış olmalı.
+    // Güvenilmeyen kökten YALNIZ ayarlar.json aktarılır; motor, yabancı dosya ve simgeler kopyalanmaz.
     assert!(!kok2.join("motor").join("goodbyedpi.exe").exists());
     assert!(!kok2.join("yabanci.txt").exists());
     assert!(!kok2.join("simgeler").join("sahte.png").exists());
     assert!(!kok2.join("simgeler").join("zararli.txt").exists());
-    assert!(kok2.join("simgeler").join("iyi.png").exists());
+    assert!(!kok2.join("simgeler").join("iyi.png").exists());
 
     // ayarlar.json ayar_dogrula'dan geçirilmiş olarak aktarılmış olmalı.
     let aktarilan: Value =
@@ -1713,7 +1714,7 @@ fn t27_tur3_kok_sd_ve_yeniden_olusturma() {
     assert!(aktarilan.get("profil").is_none());
     assert!(aktarilan["uygulamalar"][0].get("exe").is_none());
 
-    // 3) Alt klasörlerde açık (explicit) ACE tespiti ve yeniden oluşturma.
+    // 3) Alt klasörlerde (motor\, simgeler\, webview\) açık (explicit) ACE tespiti ve yeniden oluşturma.
     assert!(yalniz_devralinan_ace_mi_sddl(
         "O:BAD:AI(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;0x1200a9;;;BU)",
         true
@@ -1740,6 +1741,11 @@ fn t27_tur3_kok_sd_ve_yeniden_olusturma() {
         "açık ACE tespit edilmeliydi: {}",
         sddl_oku(&motor_dir)
     );
+    // webview\ yalnızca devralınan ACE taşırken içeriği korunmalı.
+    let webview_dir = kok2.join("webview");
+    yaz(&webview_dir.join("korunan.dat"), b"onbellek");
+    assert!(yalniz_devralinan_ace_mi(&webview_dir, false));
+
     veri_hazirla_sd(
         &kok2,
         &test_sddl,
@@ -1754,6 +1760,33 @@ fn t27_tur3_kok_sd_ve_yeniden_olusturma() {
     assert!(
         !motor_dir.join("goodbyedpi.exe").exists(),
         "açık ACE'li motor\\ silinip sıfırdan kurulmalıydı"
+    );
+    assert!(
+        webview_dir.join("korunan.dat").exists(),
+        "temiz webview\\ korunmalıydı"
+    );
+
+    // Şimdi webview\ üzerine açık ACE ekle ve veri_hazirla_sd'nin webview\'i de sıfırdan kurduğunu doğrula.
+    dacl_sddl_uygula_tutamac(&webview_dir, &test_sddl, false).unwrap();
+    assert!(
+        !yalniz_devralinan_ace_mi(&webview_dir, false),
+        "webview açık ACE tespit edilmeliydi: {}",
+        sddl_oku(&webview_dir)
+    );
+    veri_hazirla_sd(
+        &kok2,
+        &test_sddl,
+        test_korumali,
+        false,
+        false,
+        None::<&mut fn(&Path) -> Result<(), MotorHatasi>>,
+        false,
+    )
+    .expect("açık ACE'li webview yeniden kurulabilmeli");
+    assert!(yalniz_devralinan_ace_mi(&webview_dir, false));
+    assert!(
+        !webview_dir.join("korunan.dat").exists(),
+        "açık ACE'li webview\\ silinip sıfırdan kurulmalıydı"
     );
 }
 
@@ -1833,4 +1866,148 @@ fn t28_tur3_guncelleyici_ayar_ve_baglanti_reddi() {
         "dev webview yolu: {}",
         dev_wv.display()
     );
+}
+
+// 29. Tur 4 güvenlik testleri:
+// - gecis_korumali_mi_sddl (yalnız SY+BA korumalı DACL; BU veya eksik P reddedilir)
+// - gecis_geri_yukle_ile: ayarlar.json ayar_dogrula üzerinden aktarılır, gorev.var COM geri çağrısını
+//   tetikler ve tüm geçiş dosyaları + geçiş klasörü tutamaçla silinir
+// - gecis_geri_yukle_ile reparse point / korumasız DACL / hardlink reddi
+// - güvenilmeyen kök kenara adlandırılıp silinirken içindeki junction hedefi asla izlenmez
+#[test]
+fn t29_tur4_gecis_geri_yukle_ve_reparse_reddi() {
+    // 1) Geçiş klasörü SDDL doğrulaması.
+    assert!(gecis_korumali_mi_sddl(
+        "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+    ));
+    assert!(gecis_korumali_mi_sddl(
+        "O:SYD:PAI(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)"
+    ));
+    assert!(!gecis_korumali_mi_sddl(
+        "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)"
+    ));
+    assert!(!gecis_korumali_mi_sddl(
+        "O:BAD:AI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+    ));
+    assert!(!gecis_korumali_mi_sddl(
+        "O:S-1-5-21-1-2-3D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+    ));
+
+    let sid = oturum_kullanici_sid().expect("kullanıcı SID okunabilmeli");
+    let test_sddl = format!("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{sid})");
+    let test_gecis_korumali = |s: &str| {
+        s.contains("D:P")
+            && s.contains("(A;OICI;FA;;;SY)")
+            && s.contains("(A;OICI;FA;;;BA)")
+            && s.contains(&format!("(A;OICI;FA;;;{sid})"))
+            && !s.contains(";;;BU)")
+    };
+
+    // 2) Başarılı geçiş aktarımı: ayarlar.json -> ayar_dogrula, gorev.var -> görev kurulumu, tümü silinir.
+    let d1 = GeciciKlasor::yeni("gecis_ok");
+    let gecis1 = d1.path().join("KGate-Gecis");
+    let hedef1 = d1.path().join("KGate");
+    klasor_olustur_sd(&gecis1, &test_sddl).unwrap();
+    fs::create_dir_all(&hedef1).unwrap();
+
+    let karisik = json!({
+        "profil": "gecersiz-profil",
+        "gorunum": "acik",
+        "guncelleme_denetle": false,
+        "uygulamalar": [
+            {"id": "ozel-1", "acik": true, "ad": "Test", "tur": "alan", "alanlar": ["example.com"], "exe": r"\\saldirgan\x\a.exe"}
+        ]
+    });
+    yaz(&gecis1.join("ayarlar.json"), karisik.to_string().as_bytes());
+    yaz(&gecis1.join("gorev.var"), b"");
+
+    let mut gorev_cagri = 0u32;
+    gecis_geri_yukle_ile(&gecis1, &hedef1, test_gecis_korumali, false, || {
+        gorev_cagri += 1;
+        Ok(true)
+    })
+    .expect("geçiş geri yüklemesi başarılı olmalı");
+
+    assert_eq!(gorev_cagri, 1, "gorev.var için görev kurulumu 1 kez çağrılmalıydı");
+    assert!(!gecis1.exists(), "geçiş klasörü silinmiş olmalıydı");
+    let aktarilan: Value =
+        serde_json::from_str(&fs::read_to_string(hedef1.join("ayarlar.json")).unwrap()).unwrap();
+    assert_eq!(aktarilan["gorunum"], "acik");
+    assert_eq!(aktarilan["guncelleme_denetle"], false);
+    assert!(aktarilan.get("profil").is_none());
+    assert!(aktarilan["uygulamalar"][0].get("exe").is_none());
+
+    // 3) Reparse point (junction) olan geçiş klasörü kapalı reddedilir.
+    let d2 = GeciciKlasor::yeni("gecis_junc");
+    let gercek = d2.path().join("gercek");
+    let junc = d2.path().join("KGate-Gecis");
+    let hedef2 = d2.path().join("KGate");
+    fs::create_dir_all(&gercek).unwrap();
+    fs::create_dir_all(&hedef2).unwrap();
+    yaz(&gercek.join("ayarlar.json"), br#"{"gorunum":"koyu"}"#);
+    yaz(&gercek.join("gorev.var"), b"");
+    assert!(junction_olustur(&junc, &gercek), "junction oluşturulabilmeli");
+
+    let mut gorev_cagri2 = 0u32;
+    assert!(gecis_geri_yukle_ile(&junc, &hedef2, |_| true, false, || {
+        gorev_cagri2 += 1;
+        Ok(true)
+    })
+    .is_err());
+    assert_eq!(gorev_cagri2, 0);
+    assert!(!hedef2.join("ayarlar.json").exists());
+    assert!(gercek.join("ayarlar.json").exists());
+
+    // 4) Korumasız DACL'li geçiş klasörü kapalı reddedilir.
+    let d3 = GeciciKlasor::yeni("gecis_dacl");
+    let gecis3 = d3.path().join("KGate-Gecis");
+    let hedef3 = d3.path().join("KGate");
+    fs::create_dir_all(&gecis3).unwrap();
+    fs::create_dir_all(&hedef3).unwrap();
+    yaz(&gecis3.join("ayarlar.json"), br#"{"gorunum":"koyu"}"#);
+    yaz(&gecis3.join("gorev.var"), b"");
+    let mut gorev_cagri3 = 0u32;
+    assert!(gecis_geri_yukle_ile(&gecis3, &hedef3, test_gecis_korumali, false, || {
+        gorev_cagri3 += 1;
+        Ok(true)
+    })
+    .is_err());
+    assert_eq!(gorev_cagri3, 0);
+    assert!(!hedef3.join("ayarlar.json").exists());
+
+    // 5) Güvenilmeyen kök içindeki alt junction hedefi kenara adlandırma + tutamaçla silmede izlenmez.
+    let d4 = GeciciKlasor::yeni("eski_junc_guvenli");
+    let dis_hedef = d4.path().join("dis_hedef");
+    let kok4 = d4.path().join("KGate");
+    fs::create_dir_all(&dis_hedef).unwrap();
+    yaz(&dis_hedef.join("dokunma.txt"), b"korunan");
+    fs::create_dir_all(kok4.join("alt")).unwrap();
+    yaz(&kok4.join("ayarlar.json"), br#"{"gorunum":"koyu"}"#);
+    assert!(
+        junction_olustur(&kok4.join("alt").join("bag"), &dis_hedef),
+        "alt junction oluşturulabilmeli"
+    );
+
+    let test_korumali = |p: &Path| test_gecis_korumali(&sddl_oku(p));
+    veri_hazirla_sd(
+        &kok4,
+        &test_sddl,
+        test_korumali,
+        false,
+        false,
+        None::<&mut fn(&Path) -> Result<(), MotorHatasi>>,
+        false,
+    )
+    .expect("junction içeren güvenilmeyen kök güvenle yenilenebilmeli");
+    assert_eq!(
+        fs::read(dis_hedef.join("dokunma.txt")).unwrap(),
+        b"korunan",
+        "eski kök silinirken junction hedefine dokunulmamalıydı"
+    );
+    let kalan: Vec<_> = fs::read_dir(d4.path())
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with("KGate.eski-"))
+        .collect();
+    assert!(kalan.is_empty(), "KGate.eski-* tamamen silinmeliydi: {kalan:?}");
 }

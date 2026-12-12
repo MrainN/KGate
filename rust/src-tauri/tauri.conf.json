@@ -23,7 +23,9 @@
       "icons/icon.png"
     ],
     "windows": {
+      "allowDowngrades": false,
       "nsis": {
+        "template": "./windows/installer.nsi",
         "installMode": "perMachine",
         "languages": ["Turkish", "English"],
         "displayLanguageSelector": false,

@@ -3,12 +3,10 @@
 //! doğrulaması ve korumalı konum denetimi.
 
 use std::collections::HashSet;
-use std::ffi::{OsStr, OsString};
-use std::fs::{self, OpenOptions};
-use std::io::{self, Read};
+use std::ffi::{c_void, OsStr, OsString};
+use std::fs;
+use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
-use std::os::windows::fs::OpenOptionsExt;
-use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 use std::ptr::{addr_of, null, null_mut};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -38,16 +36,28 @@ use windows_sys::Win32::Storage::FileSystem::{
     FILE_DISPOSITION_FLAG_DELETE, FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE,
     FILE_DISPOSITION_FLAG_POSIX_SEMANTICS, FILE_DISPOSITION_INFO, FILE_DISPOSITION_INFO_EX,
     FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_FULL_DIR_INFO,
-    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_RENAME_INFO, FILE_SHARE_DELETE,
-    FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_WRITE_ATTRIBUTES, INVALID_FILE_ATTRIBUTES,
-    OPEN_EXISTING, READ_CONTROL, WRITE_DAC, WRITE_OWNER,
+    FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_READ_DATA, FILE_RENAME_INFO,
+    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_WRITE_ATTRIBUTES,
+    INVALID_FILE_ATTRIBUTES, OPEN_EXISTING, READ_CONTROL, SYNCHRONIZE, WRITE_DAC, WRITE_OWNER,
 };
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn ReadFile(
+        hfile: HANDLE,
+        lpbuffer: *mut u8,
+        nnumberofbytestoread: u32,
+        lpnumberofbytesread: *mut u32,
+        lpoverlapped: *mut c_void,
+    ) -> i32;
+}
+use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows_sys::Win32::System::WindowsProgramming::DRIVE_FIXED;
 
-use super::gorev::eski_gorev_tasi;
+use super::gorev::{eski_gorev_tasi, otomatik_ayarla};
 use super::katalog::{ayar_dogrula, katalog_yukle};
-use super::{calistir, MotorHatasi, AD, BASLIK, MOTOR_DOSYALARI};
+use super::{calistir, gecis_klasoru, MotorHatasi, AD, BASLIK, MOTOR_DOSYALARI};
 
 /// Yerleşik SID'ler (Türkçe Windows'ta grup adları yerelleştirilmiş olduğu için SID kullanılır).
 pub const KORUMALI_HAKLAR: [&str; 3] = [
@@ -61,6 +71,9 @@ pub const YONETICILER: &str = "*S-1-5-32-544";
 pub const KORUMALI_KOK_SDDL: &str =
     "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)";
 
+/// 1.2.x yükseltme geçiş klasörüne uygulanan yalnız yönetici SDDL'i (`Users` erişimi yok).
+pub const KORUMALI_GECIS_SDDL: &str = "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)";
+
 pub const KOK_DOSYALARI: [&str; 4] = [
     "ayarlar.json",
     "ayarlar.json.bozuk",
@@ -73,6 +86,11 @@ pub const KORUMALI_ACE: [&str; 3] = [
     "(A;OICI;FA;;;SY)",
     "(A;OICI;FA;;;BA)",
     "(A;OICI;0x1200a9;;;BU)",
+];
+
+pub const KORUMALI_GECIS_ACE: [&str; 2] = [
+    "(A;OICI;FA;;;SY)",
+    "(A;OICI;FA;;;BA)",
 ];
 
 /// Yöneticiler, SYSTEM, TrustedInstaller.
@@ -458,13 +476,13 @@ where
     }
 
     let w = wide_null(yol.as_os_str());
-    // FILE_SHARE_DELETE bilerek verilmez: açık kaldığı sürece başka süreç bu klasörü yeniden adlandırıp
-    // yerine junction koyamaz.
+    // Paylaşmasız (dwShareMode = 0) açılış: başka süreç bu klasöre yazamaz, silemez
+    // veya yeniden adlandırıp yerine junction koyamaz.
     let ham = unsafe {
         CreateFileW(
             w.as_ptr(),
             FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | DELETE,
-            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            0,
             null(),
             OPEN_EXISTING,
             FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
@@ -562,7 +580,7 @@ where
             CreateFileW(
                 w.as_ptr(),
                 FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES,
-                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                FILE_SHARE_READ,
                 null(),
                 OPEN_EXISTING,
                 FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
@@ -614,7 +632,7 @@ where
                     CreateFileW(
                         w.as_ptr(),
                         FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES,
-                        FILE_SHARE_READ | FILE_SHARE_WRITE,
+                        FILE_SHARE_READ,
                         null(),
                         OPEN_EXISTING,
                         FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
@@ -794,6 +812,34 @@ pub fn korumali_mi(yol: &Path) -> bool {
     korumali_mi_sddl(&sddl_oku(yol))
 }
 
+/// 1.2.x yükseltme geçiş klasörünün SDDL'i yalnız `SY` + `BA` tam erişimli korumalı (`D:P`) durumda mı.
+pub fn gecis_korumali_mi_sddl(sddl: &str) -> bool {
+    let kalan = if let Some(r) = sddl.strip_prefix("O:BAD:P") {
+        r
+    } else if let Some(r) = sddl.strip_prefix("O:SYD:P") {
+        r
+    } else {
+        return false;
+    };
+
+    let bayrak_son = kalan
+        .bytes()
+        .position(|b| !b.is_ascii_uppercase())
+        .unwrap_or(kalan.len());
+    let ace_bolumu = &kalan[bayrak_son..];
+    let Some(aceler) = ace_listesi_ayir(ace_bolumu) else {
+        return false;
+    };
+
+    let kume: HashSet<&str> = aceler.into_iter().collect();
+    let beklenen: HashSet<&str> = KORUMALI_GECIS_ACE.into_iter().collect();
+    kume == beklenen
+}
+
+pub fn gecis_korumali_mi(yol: &Path) -> bool {
+    gecis_korumali_mi_sddl(&sddl_oku(yol))
+}
+
 /// SDDL'de korumalı (`P`) bayrak olmadan yalnızca üstten devralınan (`ID`) ACE'lerin bulunduğunu
 /// ve açık (explicit) hiçbir ACE olmadığını doğrular.
 pub fn yalniz_devralinan_ace_mi_sddl(sddl: &str, sahip_denetle: bool) -> bool {
@@ -884,13 +930,200 @@ pub fn klasor_olustur_sd(yol: &Path, sddl: &str) -> io::Result<()> {
     Ok(())
 }
 
+#[repr(C)]
+struct NtUnicodeString {
+    length: u16,
+    maximum_length: u16,
+    buffer: *const u16,
+}
+
+#[repr(C)]
+struct NtObjectAttributes {
+    length: u32,
+    root_directory: HANDLE,
+    object_name: *const NtUnicodeString,
+    attributes: u32,
+    security_descriptor: *const c_void,
+    security_quality_of_service: *const c_void,
+}
+
+#[repr(C)]
+struct NtIoStatusBlock {
+    status_or_pointer: usize,
+    information: usize,
+}
+
+type NtCreateFileFn = unsafe extern "system" fn(
+    file_handle: *mut HANDLE,
+    desired_access: u32,
+    object_attributes: *const NtObjectAttributes,
+    io_status_block: *mut NtIoStatusBlock,
+    allocation_size: *const i64,
+    file_attributes: u32,
+    share_access: u32,
+    create_disposition: u32,
+    create_options: u32,
+    ea_buffer: *const c_void,
+    ea_length: u32,
+) -> i32;
+
+type RtlNtStatusToDosErrorFn = unsafe extern "system" fn(status: i32) -> u32;
+
+const OBJ_CASE_INSENSITIVE: u32 = 0x0000_0040;
+const NT_FILE_OPEN: u32 = 1;
+const NT_FILE_SYNCHRONOUS_IO_NONALERT: u32 = 0x0000_0020;
+const NT_FILE_OPEN_FOR_BACKUP_INTENT: u32 = 0x0000_4000;
+const NT_FILE_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+
+/// Açık klasör tutamacına (`kok_h`) göreli tek bir alt öğeyi `NtCreateFile` + `FILE_OPEN_REPARSE_POINT`
+/// ile açar; üst yolu asla adından yeniden çözümlemez.
+fn nt_ac_goreli(
+    kok_h: HANDLE,
+    ad: &OsStr,
+    erisim: u32,
+    paylasim: u32,
+    secenek: u32,
+) -> io::Result<Tutamac> {
+    if kok_h.is_null() || kok_h == INVALID_HANDLE_VALUE {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "geçersiz üst tutamaç"));
+    }
+    let ad_w: Vec<u16> = ad.encode_wide().collect();
+    if ad_w.is_empty()
+        || ad == OsStr::new(".")
+        || ad == OsStr::new("..")
+        || ad_w
+            .iter()
+            .any(|&c| c == 0 || c == b'\\' as u16 || c == b'/' as u16)
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "geçersiz göreli öğe adı",
+        ));
+    }
+    let bayt_len = ad_w.len() * std::mem::size_of::<u16>();
+    let Ok(len_u16) = u16::try_from(bayt_len) else {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "öğe adı çok uzun"));
+    };
+
+    let ntdll_w = wide_null(OsStr::new("ntdll.dll"));
+    let modul = unsafe { GetModuleHandleW(ntdll_w.as_ptr()) };
+    if modul.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    let Some(proc_create) =
+        (unsafe { GetProcAddress(modul, c"NtCreateFile".as_ptr() as *const u8) })
+    else {
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "NtCreateFile bulunamadı",
+        ));
+    };
+    let nt_create_file: NtCreateFileFn = unsafe { std::mem::transmute(proc_create) };
+
+    let us = NtUnicodeString {
+        length: len_u16,
+        maximum_length: len_u16,
+        buffer: ad_w.as_ptr(),
+    };
+    let oa = NtObjectAttributes {
+        length: std::mem::size_of::<NtObjectAttributes>() as u32,
+        root_directory: kok_h,
+        object_name: &us,
+        attributes: OBJ_CASE_INSENSITIVE,
+        security_descriptor: null(),
+        security_quality_of_service: null(),
+    };
+    let mut iosb = NtIoStatusBlock {
+        status_or_pointer: 0,
+        information: 0,
+    };
+    let mut ham: HANDLE = null_mut();
+    let status = unsafe {
+        nt_create_file(
+            &mut ham,
+            erisim,
+            &oa,
+            &mut iosb,
+            null(),
+            0,
+            paylasim,
+            NT_FILE_OPEN,
+            secenek | NT_FILE_OPEN_REPARSE_POINT,
+            null(),
+            0,
+        )
+    };
+    if status < 0 || ham.is_null() || ham == INVALID_HANDLE_VALUE {
+        if let Some(proc_err) =
+            unsafe { GetProcAddress(modul, c"RtlNtStatusToDosError".as_ptr() as *const u8) }
+        {
+            let rtl_to_dos: RtlNtStatusToDosErrorFn = unsafe { std::mem::transmute(proc_err) };
+            let dos = unsafe { rtl_to_dos(status) };
+            if dos != 0 {
+                return Err(io::Error::from_raw_os_error(dos as i32));
+            }
+        }
+        return Err(io::Error::other(format!(
+            "NtCreateFile başarısız (NTSTATUS 0x{:08X})",
+            status as u32
+        )));
+    }
+    Ok(Tutamac(ham))
+}
+
+/// Açık dosya tutamacından reparse/klasör/hardlink/boyut denetimiyle içerik okur;
+/// tutamacı tüketmez (çağıran aynı tutamaç üzerinden silebilir).
+fn handle_oku_sinirli(h: HANDLE, maks_boyut: u64) -> Option<Vec<u8>> {
+    let mut bilgi: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    if unsafe { GetFileInformationByHandle(h, &mut bilgi) } == 0 {
+        return None;
+    }
+    if (bilgi.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+        || (bilgi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0
+        || bilgi.nNumberOfLinks > 1
+    {
+        return None;
+    }
+    let boyut = ((bilgi.nFileSizeHigh as u64) << 32) | (bilgi.nFileSizeLow as u64);
+    if boyut > maks_boyut {
+        return None;
+    }
+    let mut veri = Vec::with_capacity(boyut as usize);
+    let mut parca = [0u8; 8192];
+    loop {
+        let mut okunan: u32 = 0;
+        let ok = unsafe {
+            ReadFile(
+                h,
+                parca.as_mut_ptr(),
+                parca.len() as u32,
+                &mut okunan,
+                null_mut(),
+            )
+        };
+        if ok == 0 {
+            return None;
+        }
+        if okunan == 0 {
+            break;
+        }
+        let yeni_len = veri.len().checked_add(okunan as usize)?;
+        if yeni_len as u64 > maks_boyut {
+            return None;
+        }
+        veri.extend_from_slice(&parca[..okunan as usize]);
+    }
+    Some(veri)
+}
+
 /// Öğeyi bağlantıları izlemeden (`FILE_FLAG_OPEN_REPARSE_POINT`) paylaşmasız tutamaçla açıp
-/// `SetFileInformationByHandle(FileRenameInfo)` ile yeni ada taşır.
+/// `SetFileInformationByHandle(FileRenameInfo)` ile yeni ada taşır ve `DELETE` tutamacını
+/// taşıma + silme tamamlanana kadar açık döndürür.
 fn tutamacla_yeniden_adlandir(
     eski: &Path,
     yeni: &Path,
     sahip_al: bool,
-) -> Result<(), MotorHatasi> {
+) -> Result<Tutamac, MotorHatasi> {
     if sahip_al {
         // Önce sahipliği BA ve DACL'i bize çevir (yalnız kenara çekip silmek için; benimsenmez).
         let _ = dacl_sddl_uygula_tutamac(eski, KORUMALI_KOK_SDDL, true);
@@ -900,8 +1133,8 @@ fn tutamacla_yeniden_adlandir(
     let ham = unsafe {
         CreateFileW(
             w.as_ptr(),
-            DELETE | FILE_READ_ATTRIBUTES,
-            0, // paylaşım yok: aktif veri/silme tutamacı varsa güvenli reddet
+            FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | DELETE,
+            0, // paylaşım yok: aktif veri/silme tutamacı varsa güvenli reddet ve açık kaldığı sürece yeniden adlandırma/silmeyi engelle
             null(),
             OPEN_EXISTING,
             FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
@@ -961,106 +1194,146 @@ fn tutamacla_yeniden_adlandir(
             eski.display()
         )));
     }
-    Ok(())
+    Ok(h)
 }
 
-/// Bağlantı ve hardlink'leri reddederek tek bir normal dosyanın içeriğini boyut sınırıyla okur.
-fn guvenli_dosya_oku(yol: &Path, maks_boyut: u64) -> Option<Vec<u8>> {
-    let dosya = OpenOptions::new()
-        .read(true)
-        .share_mode(FILE_SHARE_READ)
-        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-        .open(yol)
-        .ok()?;
+/// JSON baytlarını `ayar_dogrula` üzerinden süzüp hedef korumalı kökteki `ayarlar.json` dosyasına yazar.
+fn ayar_aktar_ve_yaz(ham_bayt: &[u8], yeni_kok: &Path) -> bool {
+    let Ok(metin) = std::str::from_utf8(ham_bayt) else {
+        return false;
+    };
+    let Ok(ham_val) = serde_json::from_str::<serde_json::Value>(metin) else {
+        return false;
+    };
+    let Ok(katalog) = katalog_yukle() else {
+        return false;
+    };
+    let temiz = ayar_dogrula(&ham_val, &katalog);
+    let Ok(temiz_metin) = serde_json::to_string_pretty(&temiz) else {
+        return false;
+    };
+    fs::write(yeni_kok.join("ayarlar.json"), temiz_metin.as_bytes()).is_ok()
+}
+
+/// Güvenilmeyen eski kök tutamacından (`eski_h`) göreli tutamaçla YALNIZCA `ayarlar.json`
+/// dosyasını okuyup `ayar_dogrula`'dan geçirerek yeni korumalı köke yazar; başka hiçbir içerik
+/// (simgeler, motor, webview vb.) kopyalanmaz. Hata durumunda varsayılanlarla devam edilir.
+fn eski_kok_ayar_tasi_tutamac(eski_h: HANDLE, yeni_kok: &Path) {
+    let Ok(ayar_h) = nt_ac_goreli(
+        eski_h,
+        OsStr::new("ayarlar.json"),
+        FILE_READ_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+        FILE_SHARE_READ,
+        NT_FILE_SYNCHRONOUS_IO_NONALERT,
+    ) else {
+        return;
+    };
+    if let Some(ham_bayt) = handle_oku_sinirli(ayar_h.0, 1024 * 1024) {
+        let _ = ayar_aktar_ve_yaz(&ham_bayt, yeni_kok);
+    }
+}
+
+/// Açık klasör tutamacına (`h`) bağlı alt ağacı yalnızca göreli `NtCreateFile` (`dwShareMode = 0`,
+/// `FILE_OPEN_REPARSE_POINT`) tutamaçlarıyla siler; asla bağlantı izlemez, `FILE_SHARE_WRITE`
+/// veya `icacls /reset` kullanmaz. `sahip_al == true` ise alt klasörlere silmeden önce doğrudan
+/// açık tutamaç üzerinden korumalı DACL uygular.
+fn sil_tutamac_agaci(h: Tutamac, sahip_al: bool) -> io::Result<()> {
     let mut bilgi: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
-    if unsafe { GetFileInformationByHandle(dosya.as_raw_handle() as HANDLE, &mut bilgi) } == 0 {
-        return None;
+    if unsafe { GetFileInformationByHandle(h.0, &mut bilgi) } == 0 {
+        return Err(io::Error::last_os_error());
     }
     if (bilgi.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0
-        || (bilgi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0
-        || bilgi.nNumberOfLinks > 1
-    {
-        return None;
-    }
-    let boyut = ((bilgi.nFileSizeHigh as u64) << 32) | (bilgi.nFileSizeLow as u64);
-    if boyut > maks_boyut {
-        return None;
-    }
-    let mut veri = Vec::with_capacity(boyut as usize);
-    dosya.take(maks_boyut + 1).read_to_end(&mut veri).ok()?;
-    if veri.len() as u64 > maks_boyut {
-        return None;
-    }
-    Some(veri)
-}
-
-/// Güvenilmeyen eski kökten yalnızca doğrulanmış içerikleri (`ayarlar.json` → `ayar_dogrula`,
-/// `simgeler/*.png` → PNG başlığı) taze oluşturulan korumalı köke kopyalar.
-fn eski_kok_icerigini_tasi(eski_kok: &Path, yeni_kok: &Path) {
-    // 1) ayarlar.json: yalnız JSON + ayar_dogrula'dan geçirilen temiz nesne yazılır.
-    if let Some(ham_bayt) = guvenli_dosya_oku(&eski_kok.join("ayarlar.json"), 1024 * 1024) {
-        if let Ok(metin) = std::str::from_utf8(&ham_bayt) {
-            if let Ok(ham_val) = serde_json::from_str::<serde_json::Value>(metin) {
-                if let Ok(katalog) = katalog_yukle() {
-                    let temiz = ayar_dogrula(&ham_val, &katalog);
-                    if let Ok(temiz_metin) = serde_json::to_string_pretty(&temiz) {
-                        let _ = fs::write(yeni_kok.join("ayarlar.json"), temiz_metin.as_bytes());
-                    }
-                }
-            }
-        }
-    }
-
-    // 2) simgeler\: yalnız normal (reparse/hardlink olmayan) .png dosyaları kopyalanır.
-    let eski_simgeler = eski_kok.join("simgeler");
-    let w = wide_null(eski_simgeler.as_os_str());
-    let ham = unsafe {
-        CreateFileW(
-            w.as_ptr(),
-            FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES,
-            FILE_SHARE_READ | FILE_SHARE_WRITE,
-            null(),
-            OPEN_EXISTING,
-            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
-            null_mut(),
-        )
-    };
-    if ham == INVALID_HANDLE_VALUE {
-        return;
-    }
-    let h = Tutamac(ham);
-    let mut bilgi: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
-    if unsafe { GetFileInformationByHandle(h.0, &mut bilgi) } == 0
-        || (bilgi.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0
         || (bilgi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0
     {
-        return;
+        return tutamaci_sil_isaretle(h.0, true);
     }
-    let Ok(girdiler) = klasor_girdileri_tutamactan(h.0) else {
-        return;
-    };
-    let yeni_simgeler = yeni_kok.join("simgeler");
-    const PNG_BASLIK: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
-    for (ad_os, attrs) in girdiler {
-        if (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0 || (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0 {
-            continue;
+
+    let girdiler = klasor_girdileri_tutamactan(h.0)?;
+    for (ad_os, _) in girdiler {
+        let alt_h = goreli_silme_tutamaci_ac(h.0, &ad_os, sahip_al)?;
+        let mut alt_bilgi: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        if unsafe { GetFileInformationByHandle(alt_h.0, &mut alt_bilgi) } == 0 {
+            return Err(io::Error::last_os_error());
         }
-        let Some(ad_str) = ad_os.to_str() else {
-            continue;
-        };
-        if !ad_str.to_ascii_lowercase().ends_with(".png")
-            || ad_str.contains(['\\', '/', '\0'])
-            || ad_str == "."
-            || ad_str == ".."
+        if (alt_bilgi.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+            || (alt_bilgi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0
         {
-            continue;
-        }
-        if let Some(bayt) = guvenli_dosya_oku(&eski_simgeler.join(&ad_os), 2 * 1024 * 1024) {
-            if bayt.starts_with(PNG_BASLIK) {
-                let _ = fs::write(yeni_simgeler.join(&ad_os), &bayt);
+            tutamaci_sil_isaretle(alt_h.0, true)?;
+        } else {
+            if sahip_al {
+                let _ = dacl_sddl_uygula_acik_tutamac(alt_h.0, KORUMALI_KOK_SDDL, true);
             }
+            sil_tutamac_agaci(alt_h, sahip_al)?;
         }
     }
+
+    tutamaci_sil_isaretle(h.0, false)
+}
+
+/// Üst klasör tutamacından (`ust_h`) bir alt öğeyi silme için `dwShareMode = 0` +
+/// `FILE_OPEN_REPARSE_POINT` ile açar; `sahip_al == true` ve erişim reddedildiyse doğrudan göreli
+/// tutamaç üzerinde sahiplik + korumalı DACL alıp yeniden dener.
+fn goreli_silme_tutamaci_ac(ust_h: HANDLE, ad: &OsStr, sahip_al: bool) -> io::Result<Tutamac> {
+    let tam_erisim = if sahip_al {
+        FILE_LIST_DIRECTORY
+            | FILE_READ_ATTRIBUTES
+            | FILE_WRITE_ATTRIBUTES
+            | DELETE
+            | READ_CONTROL
+            | WRITE_DAC
+            | WRITE_OWNER
+    } else {
+        FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | DELETE
+    };
+    if let Ok(h) = nt_ac_goreli(ust_h, ad, tam_erisim, 0, NT_FILE_OPEN_FOR_BACKUP_INTENT) {
+        return Ok(h);
+    }
+
+    if sahip_al {
+        ayricalik_etkinlestir(SE_TAKE_OWNERSHIP_NAME);
+        ayricalik_etkinlestir(SE_RESTORE_NAME);
+        if let Ok(h_own) = nt_ac_goreli(
+            ust_h,
+            ad,
+            WRITE_OWNER | FILE_READ_ATTRIBUTES,
+            0,
+            NT_FILE_OPEN_FOR_BACKUP_INTENT,
+        ) {
+            let mut b: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+            if unsafe { GetFileInformationByHandle(h_own.0, &mut b) } != 0
+                && (b.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0
+            {
+                let _ = sahip_ata_acik_tutamac(h_own.0, KORUMALI_KOK_SDDL);
+            }
+            drop(h_own);
+        }
+        if let Ok(h_dacl) = nt_ac_goreli(
+            ust_h,
+            ad,
+            READ_CONTROL | WRITE_DAC | WRITE_OWNER | FILE_READ_ATTRIBUTES,
+            0,
+            NT_FILE_OPEN_FOR_BACKUP_INTENT,
+        ) {
+            let mut b: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+            if unsafe { GetFileInformationByHandle(h_dacl.0, &mut b) } != 0
+                && (b.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0
+            {
+                let _ = dacl_sddl_uygula_acik_tutamac_herhangi(h_dacl.0, KORUMALI_KOK_SDDL, true);
+            }
+            drop(h_dacl);
+        }
+        if let Ok(h) = nt_ac_goreli(ust_h, ad, tam_erisim, 0, NT_FILE_OPEN_FOR_BACKUP_INTENT) {
+            return Ok(h);
+        }
+    }
+
+    nt_ac_goreli(
+        ust_h,
+        ad,
+        FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | DELETE,
+        0,
+        NT_FILE_OPEN_FOR_BACKUP_INTENT,
+    )
 }
 
 fn benzersiz_eski_yol(kok: &Path) -> PathBuf {
@@ -1113,6 +1386,163 @@ fn ayricalik_etkinlestir(ad: *const u16) {
     unsafe {
         AdjustTokenPrivileges(token, 0, &tp, 0, null_mut(), null_mut());
     }
+}
+
+/// Açık tutamaç üzerinde yalnız sahip SID'ini SDDL'den atar (reparse olmayan öğelerde).
+fn sahip_ata_acik_tutamac(h: HANDLE, sddl: &str) -> Result<(), MotorHatasi> {
+    let sddl_w = wide_null(OsStr::new(sddl));
+    let mut sd: PSECURITY_DESCRIPTOR = null_mut();
+    let ok = unsafe {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl_w.as_ptr(),
+            1, // SDDL_REVISION_1
+            &mut sd,
+            null_mut(),
+        )
+    };
+    if ok == 0 || sd.is_null() {
+        return Err(MotorHatasi(format!(
+            "Güvenlik tanımlayıcısı oluşturulamadı ({}).",
+            io::Error::last_os_error()
+        )));
+    }
+    let _sd_guard = SdTemizle(sd);
+    let mut owner: PSID = null_mut();
+    let mut owner_defaulted = 0i32;
+    if unsafe { GetSecurityDescriptorOwner(sd, &mut owner, &mut owner_defaulted) } == 0
+        || owner.is_null()
+    {
+        return Err(MotorHatasi("Sahip SID'i çözümlenemedi.".to_string()));
+    }
+    let kod = unsafe {
+        SetSecurityInfo(
+            h,
+            SE_FILE_OBJECT,
+            OWNER_SECURITY_INFORMATION,
+            owner,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+        )
+    };
+    if kod != 0 {
+        return Err(MotorHatasi(format!("Sahip atanamadı (Win32 hata {kod}).")));
+    }
+    Ok(())
+}
+
+/// Açık tutamaç üzerinde (dosya veya klasör, reparse point değil) korumalı DACL (+ isteğe bağlı sahip) uygular.
+fn dacl_sddl_uygula_acik_tutamac_herhangi(
+    h: HANDLE,
+    sddl: &str,
+    sahip_ayarla: bool,
+) -> Result<(), MotorHatasi> {
+    let sddl_w = wide_null(OsStr::new(sddl));
+    let mut sd: PSECURITY_DESCRIPTOR = null_mut();
+    let ok = unsafe {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl_w.as_ptr(),
+            1, // SDDL_REVISION_1
+            &mut sd,
+            null_mut(),
+        )
+    };
+    if ok == 0 || sd.is_null() {
+        return Err(MotorHatasi(format!(
+            "Veri klasörünün güvenlik tanımlayıcısı oluşturulamadı ({}).",
+            io::Error::last_os_error()
+        )));
+    }
+    let _sd_guard = SdTemizle(sd);
+
+    let mut owner: PSID = null_mut();
+    let mut owner_defaulted = 0i32;
+    if sahip_ayarla
+        && (unsafe { GetSecurityDescriptorOwner(sd, &mut owner, &mut owner_defaulted) } == 0
+            || owner.is_null())
+    {
+        return Err(MotorHatasi(
+            "Veri klasörünün sahip SID'i çözümlenemedi.".to_string(),
+        ));
+    }
+
+    let mut dacl_present = 0i32;
+    let mut dacl: *mut ACL = null_mut();
+    let mut dacl_defaulted = 0i32;
+    if unsafe { GetSecurityDescriptorDacl(sd, &mut dacl_present, &mut dacl, &mut dacl_defaulted) }
+        == 0
+        || dacl_present == 0
+        || dacl.is_null()
+    {
+        return Err(MotorHatasi(
+            "Veri klasörünün DACL'i çözümlenemedi.".to_string(),
+        ));
+    }
+
+    let sec_info = if sahip_ayarla {
+        OWNER_SECURITY_INFORMATION
+            | DACL_SECURITY_INFORMATION
+            | PROTECTED_DACL_SECURITY_INFORMATION
+    } else {
+        DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION
+    };
+
+    let mut kod = unsafe {
+        SetSecurityInfo(
+            h,
+            SE_FILE_OBJECT,
+            sec_info,
+            if sahip_ayarla { owner } else { null_mut() },
+            null_mut(),
+            dacl,
+            null_mut(),
+        )
+    };
+    if kod != 0 && sahip_ayarla {
+        ayricalik_etkinlestir(SE_TAKE_OWNERSHIP_NAME);
+        ayricalik_etkinlestir(SE_RESTORE_NAME);
+        kod = unsafe {
+            SetSecurityInfo(
+                h,
+                SE_FILE_OBJECT,
+                sec_info,
+                owner,
+                null_mut(),
+                dacl,
+                null_mut(),
+            )
+        };
+    }
+    if kod != 0 {
+        return Err(MotorHatasi(format!(
+            "Veri klasörünün izinleri ayarlanamadı (Win32 hata {kod})."
+        )));
+    }
+    Ok(())
+}
+
+/// Açık klasör tutamacında reparse olmadığını doğrulayıp korumalı DACL uygular.
+fn dacl_sddl_uygula_acik_tutamac(
+    h: HANDLE,
+    sddl: &str,
+    sahip_ayarla: bool,
+) -> Result<(), MotorHatasi> {
+    let mut bilgi: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    if unsafe { GetFileInformationByHandle(h, &mut bilgi) } == 0 {
+        return Err(MotorHatasi(format!(
+            "Veri klasörünün dosya bilgisi okunamadı: {}",
+            io::Error::last_os_error()
+        )));
+    }
+    if (bilgi.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
+        return Err(MotorHatasi(
+            "Güvenlik: hedef bir bağlantı (junction/symlink).".to_string(),
+        ));
+    }
+    if (bilgi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0 {
+        return Err(MotorHatasi("Güvenlik: hedef bir klasör değil.".to_string()));
+    }
+    dacl_sddl_uygula_acik_tutamac_herhangi(h, sddl, sahip_ayarla)
 }
 
 /// Verilen SDDL'deki korumalı DACL'i (ve istenirse sahibi) `FILE_FLAG_OPEN_REPARSE_POINT` tutamacı
@@ -1402,7 +1832,7 @@ pub fn kilitle(yol: &Path) -> Result<(), MotorHatasi> {
     ])
 }
 
-/// `motor\` ve `simgeler\` alt klasörlerinin yalnızca üstten devralınan ACE taşımasını zorlar;
+/// `motor\`, `simgeler\` ve `webview\` alt klasörlerinin yalnızca üstten devralınan ACE taşımasını zorlar;
 /// açık (explicit) ACE, korumalı DACL veya bağlantı tespit edilirse silip sıfırdan oluşturur.
 pub fn alt_klasorleri_dogrula_ve_kur<F>(
     kok: &Path,
@@ -1413,7 +1843,7 @@ where
     F: FnMut(&Path) -> Result<(), MotorHatasi>,
 {
     let mut yeniden_kurulan = Vec::new();
-    for alt in ["motor", "simgeler"] {
+    for alt in ["motor", "simgeler", WEBVIEW] {
         let yol = kok.join(alt);
         match oge_turu(&yol) {
             Ok(OgeTuru::Klasor) => {
@@ -1469,7 +1899,7 @@ pub fn veri_hazirla_sd<K, F>(
     korumali_fn: K,
     sahip_denetle: bool,
     ust_denetle: bool,
-    mut kilitle_fn: Option<&mut F>,
+    kilitle_fn: Option<&mut F>,
     eski_tasi: bool,
 ) -> Result<Vec<PathBuf>, MotorHatasi>
 where
@@ -1484,7 +1914,7 @@ where
     }
 
     let mut silinen = Vec::new();
-    let mut kenara_tasinan: Option<(PathBuf, OgeTuru)> = None;
+    let mut kenara_tasinan: Option<(Tutamac, OgeTuru)> = None;
 
     match oge_turu(&tam) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
@@ -1511,9 +1941,10 @@ where
         }
         Ok(tur) => {
             // Kök var ama tam korumalı değil (önceden açılmış WRITE_DAC tutamacı riski):
-            // benimseme, kenara taşı ve aynı adda sıfırdan korumalı kök oluştur.
+            // benimseme, paylaşmasız DELETE tutamacı açık kalacak biçimde kenara taşı ve
+            // aynı adda sıfırdan korumalı kök oluştur.
             let eski_yol = benzersiz_eski_yol(&tam);
-            tutamacla_yeniden_adlandir(&tam, &eski_yol, sahip_denetle)?;
+            let eski_h = tutamacla_yeniden_adlandir(&tam, &eski_yol, sahip_denetle)?;
             if let Err(e) = klasor_olustur_sd(&tam, kok_sddl) {
                 let msg = if e.kind() == io::ErrorKind::AlreadyExists {
                     format!(
@@ -1525,7 +1956,7 @@ where
                 };
                 return Err(MotorHatasi(msg));
             }
-            kenara_tasinan = Some((eski_yol, tur));
+            kenara_tasinan = Some((eski_h, tur));
         }
         Err(e) => {
             return Err(MotorHatasi(format!(
@@ -1547,20 +1978,24 @@ where
     }
 
     // Alt klasörleri oluştur / açık ACE varsa yeniden kur.
-    let yeniden_alt = alt_klasorleri_dogrula_ve_kur(&tam, sahip_denetle, kilitle_fn.as_deref_mut())?;
+    let yeniden_alt = alt_klasorleri_dogrula_ve_kur(&tam, sahip_denetle, kilitle_fn)?;
     silinen.extend(yeniden_alt);
 
-    // Kök güvenilmeyip yeniden kurulduysa yalnız doğrulanmış içerikleri taze köke aktar, eskiyi tutamaçla sil.
-    if let Some((eski_yol, tur)) = kenara_tasinan {
+    // Kök güvenilmeyip yeniden kurulduysa tutamaç açıkken yalnız ayarlar.json'ı göreli tutamaçla
+    // okuyup doğrula, ardından eski ağacın tamamını tutamaçla sil. Hata varsa varsayılanlarla devam et.
+    if let Some((eski_h, tur)) = kenara_tasinan {
         if tur == OgeTuru::Klasor {
-            eski_kok_icerigini_tasi(&eski_yol, &tam);
-            let _ = sil_klasor_guvenli_ile(&eski_yol, &mut kilitle_fn);
+            eski_kok_ayar_tasi_tutamac(eski_h.0, &tam);
+            let _ = sil_tutamac_agaci(eski_h, sahip_denetle);
         } else {
-            let _ = tutamacla_sil_tek(&eski_yol);
+            let _ = tutamaci_sil_isaretle(eski_h.0, true);
         }
     }
 
     if sahip_denetle && eski_tasi {
+        if let Some(gecis) = gecis_klasoru() {
+            let _ = gecis_geri_yukle(&gecis, &tam);
+        }
         let eski_kopya = tam.join(format!("{AD}.exe"));
         let _ = eski_gorev_tasi(&eski_kopya);
     }
@@ -1573,6 +2008,136 @@ where
     }
 
     Ok(silinen)
+}
+
+/// 1.2.x Inno yükseltmesi sırasında NSIS kurulum kancasının yalnızca yöneticilere açık oluşturduğu
+/// geçiş klasöründen (`$WINDIR\KGate-Gecis`) `ayarlar.json`'ı `ayar_dogrula` üzerinden korumalı
+/// köke aktarır, `gorev.var` bayrağı varsa görevi COM API ile yeniden kurar ve geçiş kopyalarını
+/// açık tutamaçlarıyla siler. Reparse point veya yetkisiz DACL durumunda kapalı başarısız olur.
+pub fn gecis_geri_yukle_ile<K, G>(
+    gecis_kok: &Path,
+    hedef_kok: &Path,
+    korumali_fn: K,
+    ust_denetle: bool,
+    mut gorev_kur_fn: G,
+) -> Result<(), MotorHatasi>
+where
+    K: Fn(&str) -> bool,
+    G: FnMut() -> Result<bool, MotorHatasi>,
+{
+    let tam_gecis = mutlak_yol(gecis_kok);
+    match oge_turu(&tam_gecis) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Ok(OgeTuru::Bag) => {
+            return Err(MotorHatasi(format!(
+                "Güvenlik: geçiş klasörü {} bir bağlantı (junction/symlink).",
+                tam_gecis.display()
+            )));
+        }
+        Ok(OgeTuru::Dosya) => {
+            return Err(MotorHatasi(format!(
+                "Güvenlik: geçiş yolu {} bir klasör değil.",
+                tam_gecis.display()
+            )));
+        }
+        Ok(OgeTuru::Klasor) => {}
+        Err(e) => {
+            return Err(MotorHatasi(format!(
+                "Güvenlik: geçiş klasörü {} okunamadı ({e}).",
+                tam_gecis.display()
+            )));
+        }
+    }
+
+    baglanti_denetle(&tam_gecis)?;
+    if ust_denetle {
+        ust_klasorler_guvenli_mi(&tam_gecis)?;
+    }
+
+    let w = wide_null(tam_gecis.as_os_str());
+    let ham = unsafe {
+        CreateFileW(
+            w.as_ptr(),
+            FILE_LIST_DIRECTORY | FILE_READ_ATTRIBUTES | READ_CONTROL | DELETE,
+            0,
+            null(),
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
+            null_mut(),
+        )
+    };
+    if ham == INVALID_HANDLE_VALUE {
+        let e = io::Error::last_os_error();
+        return Err(MotorHatasi(format!(
+            "Güvenlik: geçiş klasörü {} açılamadı ({e}).",
+            tam_gecis.display()
+        )));
+    }
+    let gecis_h = Tutamac(ham);
+
+    let mut bilgi: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    if unsafe { GetFileInformationByHandle(gecis_h.0, &mut bilgi) } == 0
+        || (bilgi.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+        || (bilgi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0
+    {
+        return Err(MotorHatasi(format!(
+            "Güvenlik: geçiş klasörü {} geçerli değil veya bağlantı.",
+            tam_gecis.display()
+        )));
+    }
+
+    let sddl = sddl_oku_handle(gecis_h.0);
+    if !korumali_fn(&sddl) {
+        return Err(MotorHatasi(format!(
+            "Güvenlik: geçiş klasörü {} yalnız yöneticilere özel korumalı izne sahip değil.",
+            tam_gecis.display()
+        )));
+    }
+
+    // 1) ayarlar.json: göreli paylaşmasız tutamaçla aç, ayar_dogrula'dan geçirip hedefe yaz,
+    //    ardından aynı tutamaç üzerinden sil.
+    if let Ok(ayar_h) = nt_ac_goreli(
+        gecis_h.0,
+        OsStr::new("ayarlar.json"),
+        FILE_READ_DATA | FILE_READ_ATTRIBUTES | DELETE | SYNCHRONIZE,
+        0,
+        NT_FILE_SYNCHRONOUS_IO_NONALERT,
+    ) {
+        if let Some(ham_bayt) = handle_oku_sinirli(ayar_h.0, 1024 * 1024) {
+            let _ = ayar_aktar_ve_yaz(&ham_bayt, hedef_kok);
+            let _ = tutamaci_sil_isaretle(ayar_h.0, true);
+        }
+    }
+
+    // 2) gorev.var bayrağı: normal (bağlantı/hardlink olmayan) dosya ise COM API ile görevi yeniden kur,
+    //    ardından bayrağı aynı tutamaç üzerinden sil.
+    if let Ok(gorev_h) = nt_ac_goreli(
+        gecis_h.0,
+        OsStr::new("gorev.var"),
+        FILE_READ_ATTRIBUTES | DELETE,
+        0,
+        0,
+    ) {
+        let mut gb: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+        if unsafe { GetFileInformationByHandle(gorev_h.0, &mut gb) } != 0
+            && (gb.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0
+            && (gb.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0
+            && gb.nNumberOfLinks <= 1
+        {
+            let _ = gorev_kur_fn();
+            let _ = tutamaci_sil_isaretle(gorev_h.0, true);
+        }
+    }
+
+    // 3) Boşalan geçiş klasörünü de kendi tutamacı üzerinden sil.
+    let _ = tutamaci_sil_isaretle(gecis_h.0, false);
+    Ok(())
+}
+
+pub fn gecis_geri_yukle(gecis_kok: &Path, hedef_kok: &Path) -> Result<(), MotorHatasi> {
+    gecis_geri_yukle_ile(gecis_kok, hedef_kok, gecis_korumali_mi_sddl, true, || {
+        otomatik_ayarla(true)
+    })
 }
 
 /// Güncelleme kurulum dosyasının yazılacağı alt klasörü korumalı kök içinde temiz ve
@@ -1592,7 +2157,7 @@ pub fn guncelleme_klasoru_hazirla(kok: &Path, etkin_yonetici: bool) -> Result<Pa
     let hedef = tam_kok.join("guncelleme");
     match oge_turu(&hedef) {
         Ok(tur) => {
-            let mut kilitle_fn = |p: &Path| kilitle(p);
+            let mut kilitle_fn = |p: &Path| dacl_sddl_uygula_tutamac(p, KORUMALI_KOK_SDDL, true);
             sil_guvenli_ile(
                 &hedef,
                 tur,
@@ -1637,7 +2202,7 @@ pub fn veri_hazirla(
     let etkin_yonetici = yonetici && !gelistirme;
 
     if etkin_yonetici {
-        let mut kilitle_fn = |p: &Path| kilitle(p);
+        let mut kilitle_fn = |p: &Path| dacl_sddl_uygula_tutamac(p, KORUMALI_KOK_SDDL, true);
         return veri_hazirla_sd(
             &tam,
             KORUMALI_KOK_SDDL,
