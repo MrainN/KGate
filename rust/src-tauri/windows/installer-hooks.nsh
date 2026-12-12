@@ -21,7 +21,8 @@
 ;   `KGate.exe --gorev-tasi` çalıştırır; korumalı kökü kurar, $WINDIR\KGate-Gecis\ayarlar.json
 ;   varsa ayar_dogrula üzerinden içeri aktarır, gorev.var varsa COM API ile zamanlanmış
 ;   görevi yeniden kurar, geçiş dosyalarını tutamaçla siler ve 1.0.0 görevini taşır.
-; - Kaldırma öncesi (güncelleme değilse): çalışan süreçleri ve KGate zamanlanmış görevini temizler.
+; - Kaldırma öncesi (güncelleme değilse): çalışan süreçleri, KGate zamanlanmış görevini ve
+;   `KGate.exe --veri-sil` ile C:\ProgramData\KGate'i temizler.
 
 !define _KGATE_GECIS_DIR "$WINDIR\KGate-Gecis"
 !define _KGATE_GECIS_SDDL "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
@@ -486,6 +487,8 @@
     nsExec::ExecToStack '"$SYSDIR\schtasks.exe" /Delete /TN KGate /F'
     Pop $0
     Pop $1
+    ; C:\ProgramData\KGate'i uygulamanın tutamaç tabanlı silmesiyle kaldır (junction izlemez).
+    ExecWait '"$INSTDIR\KGate.exe" --veri-sil' $0
   ${EndIf}
 
   Pop $1

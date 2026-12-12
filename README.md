@@ -51,7 +51,7 @@ Kurulum dosyasını bu deponun **Releases** bölümünden indir: `KGate_<sürüm
 
 **"WebView2 bulunamadı" diyor.** Pencere, Windows'un kendi Microsoft Edge WebView2 bileşeniyle çizilir; Windows 10/11'de genelde hazır gelir. Yoksa Microsoft'un sitesinden "WebView2 Runtime" kurup KGate'i yeniden aç.
 
-**Nasıl kaldırırım?** Windows Ayarlar > Uygulamalar > Yüklü uygulamalar > KGate > Kaldır. Kaldırıcı KGate'i ve motoru kapatır, "Windows açılınca başlat" görevini ve `C:\Program Files\KGate` klasörünü siler. Ayarların ve motor `C:\ProgramData\KGate` içinde kalır (yeniden kurunca ayarlar geri gelir); hiç iz kalmasın istiyorsan bu klasörü ve `%LOCALAPPDATA%\KGate` klasörünü elle sil.
+**Nasıl kaldırırım?** Windows Ayarlar > Uygulamalar > Yüklü uygulamalar > KGate > Kaldır. Kaldırıcı KGate'i ve motoru kapatır, "Windows açılınca başlat" görevini, `C:\Program Files\KGate` ve `C:\ProgramData\KGate` (ayarlar, motor) klasörlerini siler. Uygulama içi güncellemede ayarlar korunur. Pencere verisi `%LOCALAPPDATA%\KGate` kullanıcı klasöründe kalır; hiç iz kalmasın istiyorsan onu elle sil.
 
 ## Gizlilik
 
@@ -117,7 +117,7 @@ KGate olduğu gibi, hiçbir garanti olmadan sunulur. Yazılımı kullanma karar�
 
 KGate is a small Windows front end for [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI), a tool designed to circumvent Deep Packet Inspection (DPI) systems used by some internet service providers. It is not a VPN: it does not tunnel your traffic through a remote server (if DNS redirection is selected, domain name lookups go to the chosen DNS provider). It bundles the open-source [GoodbyeDPI](https://github.com/ValdikSS/GoodbyeDPI) engine unmodified and starts/stops it with the right flags from a single window and a tray icon. Installed with a regular setup program. The interface is in Turkish.
 
-**Download:** get `KGate_<version>_x64-setup.exe` from this repository's **Releases** page, run it (it installs to `C:\Program Files\KGate`; installing over 1.2.x keeps your settings), open KGate from the Start menu, answer **Yes** to the administrator prompt and press the big button. Uninstall from Windows Settings > Apps (settings stay in `C:\ProgramData\KGate`; delete it by hand for a clean removal). KGate asks before installing a new version and only installs signed updates.
+**Download:** get `KGate_<version>_x64-setup.exe` from this repository's **Releases** page, run it (it installs to `C:\Program Files\KGate`; installing over 1.2.x keeps your settings), open KGate from the Start menu, answer **Yes** to the administrator prompt and press the big button. Uninstall from Windows Settings > Apps (removes `C:\Program Files\KGate` and `C:\ProgramData\KGate`; in-app updates keep your settings; delete `%LOCALAPPDATA%\KGate` by hand for a fully clean removal). KGate asks before installing a new version and only installs signed updates.
 
 **Features:** app list ("Her yerde" = everywhere, browsers, or only the domains of selected apps), DNS provider choice, four engine presets (Ayar 1–4), **"En iyi ayarı bul"** (tries the presets one by one and keeps the first that works) and **"Bağlantıyı sına"** (checks whether sites open with the current settings).
 

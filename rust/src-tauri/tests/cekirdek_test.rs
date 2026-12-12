@@ -19,7 +19,7 @@ use kgate_lib::cekirdek::gorev::{
 use kgate_lib::cekirdek::guvenlik::{
     agac_baglanti_denetle, agac_temizle, baglanti_denetle, baglanti_mi, dacl_sddl_uygula_tutamac,
     gecis_geri_yukle_ile, gecis_korumali_mi_sddl, klasor_olustur_sd, korumali_konum_mu,
-    korumali_konum_mu_sddl, korumali_mi, korumali_mi_sddl, n_links, sddl_oku, sil_guvenli,
+    korumali_konum_mu_sddl, korumali_mi, korumali_mi_sddl, n_links, sddl_oku, sil_guvenli, veri_kokunu_sil,
     ust_klasorler_guvenli_mi_sddl, veri_hazirla, veri_hazirla_sd, yalniz_devralinan_ace_mi,
     yalniz_devralinan_ace_mi_sddl, yerel_sabit_exe, yerel_sabit_yol, OgeTuru, KURULU_DEGIL,
 };
@@ -2021,4 +2021,30 @@ fn t29_tur4_gecis_geri_yukle_ve_reparse_reddi() {
         .filter(|e| e.file_name().to_string_lossy().starts_with("KGate.eski-"))
         .collect();
     assert!(kalan.is_empty(), "KGate.eski-* tamamen silinmeliydi: {kalan:?}");
+}
+
+#[test]
+fn t30_kaldirici_veri_kokunu_sil() {
+    let d = GeciciKlasor::yeni("kgate-t30");
+    let hedef = d.path().join("hedef");
+    yaz(&hedef.join("h.txt"), b"dokunma");
+
+    // Kök yok: başarı.
+    veri_kokunu_sil(&d.path().join("yok")).unwrap();
+
+    // Kök bir junction: yalnız bağlantı kalkar, hedef durur.
+    let bag = d.path().join("KGate-bag");
+    assert!(junction_olustur(&bag, &hedef), "junction oluşturulamadı");
+    veri_kokunu_sil(&bag).unwrap();
+    assert!(!bag.exists() && fs::symlink_metadata(&bag).is_err());
+    assert!(hedef.join("h.txt").is_file());
+
+    // Gerçek kök, içinde junction: ağaç silinir, junction hedefi durur.
+    let kok = d.path().join("KGate");
+    yaz(&kok.join("ayarlar.json"), b"{}");
+    yaz(&kok.join("motor").join("goodbyedpi.exe"), b"x");
+    assert!(junction_olustur(&kok.join("motor").join("j"), &hedef));
+    veri_kokunu_sil(&kok).unwrap();
+    assert!(fs::symlink_metadata(&kok).is_err());
+    assert!(hedef.join("h.txt").is_file());
 }

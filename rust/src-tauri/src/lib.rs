@@ -4,7 +4,7 @@ pub mod uygulama;
 use std::ffi::{OsStr, OsString};
 use std::sync::Mutex;
 
-use cekirdek::guvenlik::veri_hazirla;
+use cekirdek::guvenlik::{veri_hazirla, veri_kokunu_sil};
 use cekirdek::{
     dll_arama_sikilastir, gelistirme_mi, veri_klasoru, webview2_ortam_temizle, windows_64bit,
     yonetici_mi, BASLIK,
@@ -39,6 +39,7 @@ pub fn run() {
     let args: Vec<OsString> = std::env::args_os().collect();
     let gorev_tasi = args.iter().any(|a| a == OsStr::new("--gorev-tasi"));
     let tepside = args.iter().any(|a| a == OsStr::new("--tray"));
+    let veri_sil = args.iter().any(|a| a == OsStr::new("--veri-sil"));
 
     let veri = veri_klasoru(gelistirme);
 
@@ -47,6 +48,19 @@ pub fn run() {
     if gorev_tasi {
         if let Err(e) = veri_hazirla(&veri, yonetici, gelistirme, true) {
             mesaj(&e.to_string());
+        }
+        return;
+    }
+
+    // Kaldırıcı (güncelleme değilken) çağırır: korumalı veri kökünü bağlantı izlemeden siler.
+    if veri_sil {
+        if yonetici && !gelistirme {
+            if let Err(e) = veri_kokunu_sil(&veri) {
+                mesaj(&format!(
+                    "{BASLIK} ayar klasörü silinemedi: {}\n\n{e}",
+                    veri.display()
+                ));
+            }
         }
         return;
     }

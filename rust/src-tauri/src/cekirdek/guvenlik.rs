@@ -440,6 +440,16 @@ fn tutamacla_sil_tek(yol: &Path) -> io::Result<()> {
     tutamaci_sil_isaretle(h.0, readonly_izni)
 }
 
+/// Kaldırıcının `--veri-sil` adımı: veri kökünü bağlantı izlemeden siler; kök bir
+/// junction/symlink ise yalnız bağlantı kalkar. Kök yoksa başarı sayılır.
+pub fn veri_kokunu_sil(kok: &Path) -> io::Result<()> {
+    match oge_turu(kok) {
+        Ok(tur) => sil_guvenli(kok, tur),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
 /// Junction/symlink içine asla girmeden, tutamaç tabanlı güvenli silme.
 pub fn sil_guvenli(yol: &Path, tur: OgeTuru) -> io::Result<()> {
     sil_guvenli_ile::<fn(&Path) -> Result<(), MotorHatasi>>(yol, tur, &mut None)

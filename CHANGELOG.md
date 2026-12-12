@@ -1,5 +1,9 @@
 # Değişiklik günlüğü
 
+## 2.0.1
+
+- Kaldırıcı artık `C:\ProgramData\KGate` klasörünü (ayarlar, motor) de siler; 1.2.x gibi. Uygulama içi güncellemede klasöre dokunulmaz, ayarlar korunur. Silme bağlantıları (junction/symlink) izlemez.
+
 ## 2.0.0
 
 - Program Rust ve Tauri 2 ile yeniden yazıldı. Arayüz, özellikler, ayar dosyası ve veri klasörü (`C:\ProgramData\KGate`) aynı; 1.2.x kurulumunun üstüne kurulunca ayarlar ve "Windows açılınca başlat" korunur.
