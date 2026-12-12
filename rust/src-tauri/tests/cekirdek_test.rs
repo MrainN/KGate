@@ -2048,3 +2048,28 @@ fn t30_kaldirici_veri_kokunu_sil() {
     assert!(fs::symlink_metadata(&kok).is_err());
     assert!(hedef.join("h.txt").is_file());
 }
+
+#[test]
+fn t31_guncelleme_klasoru_kilitliyken_temizlik_hata_vermez() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let d = GeciciKlasor::yeni("kgate-t31");
+    let kok = d.path().join("KGate");
+    yaz(&kok.join("ayarlar.json"), b"{}");
+    let kurulum = kok.join("guncelleme").join("KGate-Guncelleme.exe");
+    yaz(&kurulum, b"MZ");
+
+    // Kurulum çalışırken olduğu gibi: dosya paylaşımsız açık.
+    let kilit = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .open(&kurulum)
+        .unwrap();
+    agac_temizle(&kok, true, None::<&mut fn(&Path) -> Result<(), MotorHatasi>>).unwrap();
+    assert!(kurulum.is_file());
+    drop(kilit);
+
+    // Kilit kalkınca sonraki temizlik klasörü siler.
+    agac_temizle(&kok, true, None::<&mut fn(&Path) -> Result<(), MotorHatasi>>).unwrap();
+    assert!(fs::symlink_metadata(kok.join("guncelleme")).is_err());
+    assert!(kok.join("ayarlar.json").is_file());
+}

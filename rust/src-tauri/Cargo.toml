@@ -1,6 +1,6 @@
 [package]
 name = "kgate"
-version = "2.0.1"
+version = "2.0.2"
 description = "KGate"
 edition = "2021"
 license = "MIT"

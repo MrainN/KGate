@@ -696,6 +696,11 @@ where
             }
         } else if tur == OgeTuru::Klasor && ad == WEBVIEW && guvenilir {
             continue;
+        } else if tur == OgeTuru::Klasor && ad == "guncelleme" && guvenilir {
+            // Güncelleme kurulumu bu klasörden çalışırken kurulum sonu `--gorev-tasi` buraya gelir;
+            // kilitli dosya hata sayılmaz, sonraki açılış ya da güncelleme yeniden dener.
+            let _ = sil_guvenli(&yol, tur);
+            continue;
         } else if !(tur == OgeTuru::Dosya
             && KOK_DOSYALARI.contains(&ad.as_ref())
             && tut(&yol, &mut kilitle)?)

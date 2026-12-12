@@ -1,5 +1,9 @@
 # Değişiklik günlüğü
 
+## 2.0.2
+
+- Uygulama içi güncelleme sonunda çıkan "guncelleme silinemedi (os error 32)" uyarısı giderildi. Güncelleme yine de tamamlanıyordu; uyarı, kurulum dosyası çalışırken klasörün silinmeye çalışılmasındandı.
+
 ## 2.0.1
 
 - Kaldırıcı artık `C:\ProgramData\KGate` klasörünü (ayarlar, motor) de siler; 1.2.x gibi. Uygulama içi güncellemede klasöre dokunulmaz, ayarlar korunur. Silme bağlantıları (junction/symlink) izlemez.
