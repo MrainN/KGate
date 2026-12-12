@@ -1,3 +1,7 @@
+# KGate yayınlama
+
+**2026-12-13'ten beri yayın GitHub Actions ile (`.github/workflows/release.yml`).** Sürümü `Cargo.toml` + `tauri.conf.json` + `CHANGELOG.md` (`## <sürüm>` başlığı) + `Oku beni.txt` içinde artır, commit + push, sonra `git tag v<sürüm>` ve `git push origin v<sürüm>`. Actions test eder, imzalı derler, `latest.json` yazar, release çıkarır. Anahtar ve şifresi depo gizli değerlerinde (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). Aşağıdaki elle yol yedek olarak duruyor (`derle-imzali.ps1`).
+
 # KGate 2.0.0 Yayınlama Adımları
 
 Bu belge, KGate Rust (Tauri 2) sürümünün imzalı NSIS kurulum dosyası ve uygulama içi güncelleyici (`latest.json`) ile GitHub Releases üzerinde nasıl yayınlanacağını özetler.

@@ -1,0 +1,82 @@
+# Sürüm etiketi (v2.0.2 gibi) push edilince: test, imzalı NSIS derleme, GitHub Release.
+# İmza anahtarı ve şifresi depo gizli değerlerinde (Settings > Secrets > Actions):
+#   TAURI_SIGNING_PRIVATE_KEY           (kgate.key dosyasının içeriği, şifreli)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Etiket ile sürüm aynı mı
+        run: |
+          $surum = (Get-Content rust/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ("v$surum" -ne $env:GITHUB_REF_NAME) { throw "Etiket $env:GITHUB_REF_NAME, tauri.conf.json $surum" }
+          if (-not (Select-String -Path CHANGELOG.md -Pattern "^## $([regex]::Escape($surum))$" -Quiet)) { throw "CHANGELOG.md'de $surum yok" }
+          "SURUM=$surum" >> $env:GITHUB_ENV
+
+      - name: Test ve clippy
+        working-directory: rust/src-tauri
+        run: |
+          rustup default stable
+          cargo test --locked
+          if ($LASTEXITCODE -ne 0) { throw 'cargo test' }
+          cargo clippy --locked --all-targets -- -D warnings
+          if ($LASTEXITCODE -ne 0) { throw 'clippy' }
+
+      - name: İmzalı derleme
+        working-directory: rust
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw 'TAURI_SIGNING_PRIVATE_KEY gizli değeri yok' }
+          npx --yes @tauri-apps/cli@2.13.0 build --bundles nsis
+          if ($LASTEXITCODE -ne 0) { throw 'tauri build' }
+
+      - name: latest.json ve release
+        working-directory: rust/src-tauri/target/release/bundle/nsis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = "KGate_$($env:SURUM)_x64-setup.exe"
+          if (-not (Test-Path "$exe.sig")) { throw "$exe.sig yok" }
+          $notlar = ((Get-Content $env:GITHUB_WORKSPACE/CHANGELOG.md -Raw) -split '(?m)^## ')[1] -replace '^[^\r\n]*\r?\n', ''
+          $notlar = $notlar.Trim()
+          [ordered]@{
+            version   = $env:SURUM
+            notes     = $notlar
+            pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            platforms = [ordered]@{
+              'windows-x86_64' = [ordered]@{
+                signature = (Get-Content "$exe.sig" -Raw).Trim()
+                url       = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/$exe"
+              }
+            }
+          } | ConvertTo-Json -Depth 5 | Set-Content latest.json -Encoding utf8NoBOM
+          Set-Content notlar.md $notlar -Encoding utf8NoBOM
+          (Get-FileHash $exe -Algorithm SHA256).Hash
+          gh release create $env:GITHUB_REF_NAME -R $env:GITHUB_REPOSITORY --title "KGate $env:SURUM" --notes-file notlar.md $exe "$exe.sig" latest.json
+          if ($LASTEXITCODE -ne 0) { throw 'gh release create' }
